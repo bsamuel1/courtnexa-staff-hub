@@ -1,0 +1,4 @@
+{% extends "registration/base.html" %}
+{% block content %}{% if validlink %}<h1>Join the Staff Hub</h1><p>Set your password to activate your club account.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button>Activate account</button></form>
+{% else %}<h1>Invitation unavailable</h1><p>This link has expired or has already been used. Ask your manager for a fresh invitation if you still need access.</p><a class="action" href="{% url 'login' %}">Sign in</a>{% endif %}{% endblock %}

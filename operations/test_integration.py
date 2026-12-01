@@ -1,0 +1,120 @@
+"""Cross-role workflows through the same session and command endpoints used by React."""
+from datetime import date
+from io import StringIO
+
+from django.core.management import call_command
+from django.test import Client, TestCase, override_settings
+
+from core.models import Staff
+
+
+@override_settings(DEBUG=True)
+class StaffHubIntegrationTests(TestCase):
+    seeded_week = "2026-07-20"
+    new_week = "2026-07-27"
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_demo", week=date.fromisoformat(cls.seeded_week), stdout=StringIO())
+
+    def setUp(self):
+        self.manager = self.signed_in("sj")
+        self.emily = self.signed_in("ep")
+        self.nina = self.signed_in("nc")
+
+    def signed_in(self, staff_id):
+        person = Staff.objects.get(pk=staff_id)
+        self.assertIsNotNone(person.user, f"The demo seed must provision a sign-in for {person.name}.")
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(person.user)
+        session = client.get("/api/v1/session/")
+        self.assertEqual(session.json()["staffId"], staff_id)
+        return client
+
+    def hub(self, client, week):
+        response = client.get("/api/v1/hub/", {"week": week})
+        self.assertEqual(response.status_code, 200, response.content[:500])
+        return response.json()
+
+    def command(self, client, week, name, payload=None, expected_status=200):
+        snapshot = self.hub(client, week)
+        response = client.post(
+            "/api/v1/commands/",
+            {"name": name, "payload": payload or {}, "week": week, "revision": snapshot["revision"]},
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+        )
+        self.assertEqual(response.status_code, expected_status, f"{name}: {response.content[:500]!r}")
+        return response.json()
+
+    def by_id(self, state, collection, pk):
+        rows = [row for row in state[collection] if row["id"] == pk]
+        self.assertEqual(len(rows), 1, f"Expected exactly one {collection} record for {pk}, found {len(rows)}.")
+        return rows[0]
+
+    def draft_shift(self, pk, employee, start, end):
+        self.command(self.manager, self.new_week, "upsertShift", {"s": {
+            "id": pk, "employeeId": employee, "dayIndex": 1, "start": start, "end": end,
+            "department": "Member Services", "role": "Front Desk", "location": "Club", "area": "Reception",
+        }})
+
+    def test_seeded_open_shift_claim_reaches_manager_and_disappears_for_peers(self):
+        week = self.seeded_week
+        self.assertIsNone(self.by_id(self.hub(self.emily, week), "shifts", "sh-4")["employeeId"])
+        claimed = self.command(self.emily, week, "assignStaffToOpenShift", {"shiftId": "sh-4", "staffId": "ep"})
+        self.assertEqual(self.by_id(claimed["state"], "shifts", "sh-4")["employeeId"], "ep")
+        manager = self.hub(self.manager, week)
+        self.assertEqual(self.by_id(manager, "shifts", "sh-4")["employeeId"], "ep")
+        self.assertEqual(self.by_id(manager, "publishedShifts", "sh-4")["employeeId"], "ep")
+        self.assertNotIn("sh-4", {s["id"] for s in self.hub(self.nina, week)["shifts"]})
+        self.command(self.nina, week, "assignStaffToOpenShift", {"shiftId": "sh-4", "staffId": "nc"}, expected_status=400)
+        self.assertEqual(self.by_id(self.hub(self.manager, week), "shifts", "sh-4")["employeeId"], "ep")
+
+    def test_published_checklist_issue_becomes_logbook_task_for_employee(self):
+        week = self.new_week
+        self.draft_shift("desk", "ep", "2:00 PM", "4:00 PM")
+        instance = self.command(self.manager, week, "attachChecklistToShift",
+                                {"shiftId": "desk", "templateId": "tpl-open-fd"})["result"]
+        self.assertEqual(self.hub(self.emily, week)["shifts"], [], "The draft leaked into the employee portal.")
+        self.command(self.manager, week, "publishSchedule")
+        portal = self.hub(self.emily, week)
+        self.assertEqual(self.by_id(portal, "shifts", "desk")["checklistInstanceId"], instance)
+        acknowledgement = next(row for row in portal["acknowledgements"] if row["shiftId"] == "desk")
+        self.command(self.emily, week, "respondAcknowledgement", {"id": acknowledgement["id"], "next": "Acknowledged"})
+        item = {"instanceId": instance, "itemId": "i1"}
+        self.command(self.nina, week, "toggleChecklistItem", item, expected_status=403)
+        self.command(self.emily, week, "flagChecklistIssue", {**item, "issue": "Reception door sticks."})
+        updated = self.command(self.emily, week, "toggleChecklistItem", {**item, "done": True})
+        self.assertTrue(self.by_id(updated["state"], "checklistInstances", instance)["items"][0]["done"])
+        log = self.command(self.manager, week, "createLogbookFromChecklistIssue",
+                           {**item, "category": "Facility problem"})["result"]
+        self.command(self.manager, week, "updateLogbookEntry", {"id": log, "patch": {"assignedTo": "ep"}})
+        task = self.command(self.manager, week, "convertLogbookToTask", {"id": log})["result"]
+        portal = self.hub(self.emily, week)
+        self.assertEqual(self.by_id(portal, "tasks", task)["detail"], "Reception door sticks.")
+        self.assertEqual(self.by_id(portal, "logbook", log)["linkedTaskId"], task)
+        self.command(self.emily, week, "setTaskState", {"id": task, "state": "Done"})
+        self.assertEqual(self.by_id(self.hub(self.manager, week), "tasks", task)["bucket"], "Completed")
+
+    def test_accepted_trade_changes_portal_ownership_only_after_manager_publishes(self):
+        week = self.new_week
+        self.draft_shift("early", "ep", "2:00 PM", "4:00 PM")
+        self.draft_shift("late", "nc", "4:00 PM", "6:00 PM")
+        checklist = self.command(self.manager, week, "attachChecklistToShift",
+                                 {"shiftId": "early", "templateId": "tpl-close"})["result"]
+        self.command(self.manager, week, "publishSchedule")
+        trade = self.command(self.emily, week, "proposeTrade", {"req": {
+            "fromShiftId": "early", "toShiftId": "late", "toEmployeeId": "nc", "message": "Can you swap?",
+        }})["result"]
+        self.command(self.emily, week, "decideTrade", {"id": trade, "next": "Accepted"}, expected_status=403)
+        accepted = self.command(self.nina, week, "decideTrade", {"id": trade, "next": "Accepted"})
+        self.assertEqual(self.by_id(accepted["state"], "trades", trade)["status"], "Accepted")
+        approved = self.command(self.manager, week, "approveTrade", {"t": {"id": trade}})
+        self.assertEqual(self.by_id(approved["state"], "shifts", "early")["employeeId"], "nc")
+        self.assertEqual(self.by_id(self.hub(self.emily, week), "shifts", "early")["employeeId"], "ep")
+        self.command(self.manager, week, "publishSchedule")
+        after = self.hub(self.nina, week)
+        self.assertEqual(self.by_id(after, "shifts", "early")["employeeId"], "nc")
+        self.assertEqual(self.by_id(after, "checklistInstances", checklist)["staffId"], "nc")
+        self.assertEqual(self.by_id(self.hub(self.emily, week), "shifts", "late")["employeeId"], "ep")
+        self.command(self.emily, week, "toggleChecklistItem", {"instanceId": checklist, "itemId": "i1"}, expected_status=403)

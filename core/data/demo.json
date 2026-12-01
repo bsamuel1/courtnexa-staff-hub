@@ -1,0 +1,1431 @@
+{
+  "INITIAL_ACKS": [
+    {
+      "id": "ack-1",
+      "staffId": "sj",
+      "shiftId": "sh-3",
+      "changeSummary": "Start time changed from 9:00 AM to 7:30 AM",
+      "status": "Pending",
+      "createdAt": "Jul 19, 9:04 AM"
+    }
+  ],
+  "INITIAL_ACTIVITY": [
+    {
+      "id": "act-1",
+      "staffId": "sj",
+      "who": "Sarah Johnson",
+      "what": "approved 3 shift swaps for next week",
+      "when": "2h ago"
+    },
+    {
+      "id": "act-2",
+      "staffId": "mc",
+      "who": "Michael Chen",
+      "what": "completed the vendor quote task",
+      "when": "Today"
+    },
+    {
+      "id": "act-3",
+      "staffId": "ar",
+      "who": "Alex Rivera",
+      "what": "claimed a Saturday 4pm clinic",
+      "when": "Yesterday"
+    },
+    {
+      "id": "act-4",
+      "staffId": "ps",
+      "who": "Priya Shah",
+      "what": "added Diego Alvarez to Staff role",
+      "when": "2d ago"
+    }
+  ],
+  "INITIAL_CHECKLIST_INSTANCES": [
+    {
+      "id": "ci-1",
+      "templateId": "tpl-open-fd",
+      "templateName": "Open front desk",
+      "shiftId": "sh-1",
+      "staffId": "sj",
+      "createdAt": "Jul 20, 7:35 AM",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Unlock doors and disarm alarm",
+          "done": true
+        },
+        {
+          "id": "i2",
+          "label": "Power on POS terminals",
+          "done": true
+        },
+        {
+          "id": "i3",
+          "label": "Count starting cash drawer",
+          "done": true
+        },
+        {
+          "id": "i4",
+          "label": "Check voicemail and overnight messages",
+          "done": false
+        },
+        {
+          "id": "i5",
+          "label": "Review today's bookings and clinics",
+          "done": false
+        },
+        {
+          "id": "i6",
+          "label": "Turn on lobby music and displays",
+          "done": false
+        }
+      ]
+    },
+    {
+      "id": "ci-2",
+      "templateId": "tpl-prep-courts",
+      "templateName": "Prepare courts",
+      "shiftId": "sh-5",
+      "staffId": "mr",
+      "createdAt": "Jul 20, 8:50 AM",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Inspect nets and posts",
+          "done": true
+        },
+        {
+          "id": "i2",
+          "label": "Sweep / blow off debris",
+          "done": true
+        },
+        {
+          "id": "i3",
+          "label": "Check line visibility",
+          "done": true
+        },
+        {
+          "id": "i4",
+          "label": "Restock ball baskets",
+          "done": true
+        },
+        {
+          "id": "i5",
+          "label": "Confirm court lighting works",
+          "done": true
+        }
+      ],
+      "completedAt": "Jul 20, 8:58 AM"
+    }
+  ],
+  "INITIAL_CHECKLIST_TEMPLATES": [
+    {
+      "id": "tpl-open-fd",
+      "name": "Open front desk",
+      "description": "Morning open procedure for Main Reception.",
+      "department": "Member Services",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Unlock doors and disarm alarm"
+        },
+        {
+          "id": "i2",
+          "label": "Power on POS terminals"
+        },
+        {
+          "id": "i3",
+          "label": "Count starting cash drawer"
+        },
+        {
+          "id": "i4",
+          "label": "Check voicemail and overnight messages"
+        },
+        {
+          "id": "i5",
+          "label": "Review today's bookings and clinics"
+        },
+        {
+          "id": "i6",
+          "label": "Turn on lobby music and displays"
+        }
+      ]
+    },
+    {
+      "id": "tpl-close",
+      "name": "Close facility",
+      "description": "End-of-day closing procedure, all areas.",
+      "department": "All departments",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Walk all courts for left items / damage"
+        },
+        {
+          "id": "i2",
+          "label": "Lock equipment storage"
+        },
+        {
+          "id": "i3",
+          "label": "Reconcile and drop cash drawer"
+        },
+        {
+          "id": "i4",
+          "label": "Shut down POS terminals"
+        },
+        {
+          "id": "i5",
+          "label": "Set thermostat to night mode"
+        },
+        {
+          "id": "i6",
+          "label": "Arm alarm and lock all doors"
+        }
+      ]
+    },
+    {
+      "id": "tpl-prep-courts",
+      "name": "Prepare courts",
+      "description": "Court readiness before first booking.",
+      "department": "Racquet Sports",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Inspect nets and posts"
+        },
+        {
+          "id": "i2",
+          "label": "Sweep / blow off debris"
+        },
+        {
+          "id": "i3",
+          "label": "Check line visibility"
+        },
+        {
+          "id": "i4",
+          "label": "Restock ball baskets"
+        },
+        {
+          "id": "i5",
+          "label": "Confirm court lighting works"
+        }
+      ]
+    },
+    {
+      "id": "tpl-tourney",
+      "name": "Tournament setup",
+      "description": "Pre-event setup for club championships and leagues.",
+      "department": "All departments",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Post bracket and schedule"
+        },
+        {
+          "id": "i2",
+          "label": "Set up check-in table"
+        },
+        {
+          "id": "i3",
+          "label": "Confirm scoring / livestream equipment"
+        },
+        {
+          "id": "i4",
+          "label": "Stage water and towels courtside"
+        },
+        {
+          "id": "i5",
+          "label": "Brief on-court staff on format"
+        },
+        {
+          "id": "i6",
+          "label": "Test PA / announcement system"
+        }
+      ]
+    },
+    {
+      "id": "tpl-restock",
+      "name": "Restock pro shop",
+      "description": "Inventory top-up for the pro shop.",
+      "department": "Member Services",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Count grip tape and strings"
+        },
+        {
+          "id": "i2",
+          "label": "Face and front all shelves"
+        },
+        {
+          "id": "i3",
+          "label": "Flag low-stock items for reorder"
+        },
+        {
+          "id": "i4",
+          "label": "Update price tags for new arrivals"
+        }
+      ]
+    },
+    {
+      "id": "tpl-safety",
+      "name": "Safety inspection",
+      "description": "Weekly walkthrough for hazards and equipment condition.",
+      "department": "Facility Operations",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Test emergency lighting"
+        },
+        {
+          "id": "i2",
+          "label": "Check fire extinguisher tags"
+        },
+        {
+          "id": "i3",
+          "label": "Inspect first-aid kit stock"
+        },
+        {
+          "id": "i4",
+          "label": "Walk parking lot / entrances for hazards"
+        },
+        {
+          "id": "i5",
+          "label": "Log any deficiencies found"
+        }
+      ]
+    },
+    {
+      "id": "tpl-eod",
+      "name": "End-of-day reconciliation",
+      "description": "Financial close-out procedure.",
+      "department": "All departments",
+      "items": [
+        {
+          "id": "i1",
+          "label": "Match POS batch to cash + card totals"
+        },
+        {
+          "id": "i2",
+          "label": "Log any discrepancies"
+        },
+        {
+          "id": "i3",
+          "label": "File signed drawer count sheet"
+        },
+        {
+          "id": "i4",
+          "label": "Email daily summary to ownership"
+        }
+      ]
+    }
+  ],
+  "INITIAL_LOGBOOK": [
+    {
+      "id": "lb-1",
+      "category": "Member incident",
+      "title": "Slip near Court 2 entrance",
+      "body": "Member reported a slip on wet flooring near Court 2. No injury, but the mat needs to be moved and a wet-floor sign added.",
+      "authorId": "mc",
+      "assignedTo": "db",
+      "status": "In Progress",
+      "priority": "High",
+      "createdAt": "Jul 19, 6:40 PM",
+      "comments": [
+        {
+          "id": "c1",
+          "authorId": "ps",
+          "body": "Signage is out — moved a spare from storage room B.",
+          "at": "Jul 19, 7:10 PM"
+        }
+      ]
+    },
+    {
+      "id": "lb-2",
+      "category": "POS/cash discrepancy",
+      "title": "Drawer short $12 at close",
+      "body": "Evening drawer count came in $12 short. Receipts reconciled otherwise. Flagging for review, not accusing anyone yet.",
+      "authorId": "nc",
+      "assignedTo": "ps",
+      "status": "Open",
+      "priority": "Normal",
+      "createdAt": "Jul 18, 10:05 PM",
+      "comments": []
+    },
+    {
+      "id": "lb-3",
+      "category": "Facility problem",
+      "title": "Flickering light — Court 3",
+      "body": "Overhead light on Court 3 has been flickering since the evening session. Marked unsafe until fixed.",
+      "authorId": "db",
+      "assignedTo": "mc",
+      "status": "Open",
+      "priority": "Urgent",
+      "createdAt": "Jul 17, 9:52 PM",
+      "comments": [],
+      "linkedTaskId": "t6"
+    },
+    {
+      "id": "lb-4",
+      "category": "Lost and found",
+      "title": "Grey Wilson racquet bag left in lobby",
+      "body": "Found after the 7 PM clinic. Stored behind front desk with a claim tag.",
+      "authorId": "ep",
+      "assignedTo": null,
+      "status": "Resolved",
+      "priority": "Low",
+      "createdAt": "Jul 16, 8:15 PM",
+      "comments": [
+        {
+          "id": "c2",
+          "authorId": "sj",
+          "body": "Owner picked it up Jul 17 — closing out.",
+          "at": "Jul 17, 11:02 AM"
+        }
+      ]
+    },
+    {
+      "id": "lb-5",
+      "category": "VIP/member follow-up",
+      "title": "Founding member — birthday next week",
+      "body": "Diane R. (member since 2019) has a birthday on the 26th. Front desk wants to send a card + comp guest pass.",
+      "authorId": "sj",
+      "assignedTo": "sj",
+      "status": "Open",
+      "priority": "Normal",
+      "createdAt": "Jul 19, 11:20 AM",
+      "comments": []
+    },
+    {
+      "id": "lb-6",
+      "category": "Note for next manager",
+      "title": "Saturday clinic ran long",
+      "body": "9 AM padel clinic ran 25 minutes over — next group was patient but let's build in a buffer going forward.",
+      "authorId": "aw",
+      "assignedTo": null,
+      "status": "Resolved",
+      "priority": "Low",
+      "createdAt": "Jul 12, 1:10 PM",
+      "comments": []
+    }
+  ],
+  "INITIAL_SCHEDULE_TEMPLATES": [
+    {
+      "id": "wt-1",
+      "name": "Standard week",
+      "savedAt": "Jun 30, 2026",
+      "shifts": [
+        {
+          "employeeId": "sj",
+          "department": "Member Services",
+          "role": "Front Desk Lead",
+          "dayIndex": 0,
+          "start": "7:30 AM",
+          "end": "3:30 PM",
+          "hours": 8,
+          "cost": 192,
+          "location": "Calgary Padel Club",
+          "area": "Main Reception",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "nc",
+          "department": "Member Services",
+          "role": "Member Services",
+          "dayIndex": 1,
+          "start": "12:00 PM",
+          "end": "8:00 PM",
+          "hours": 8,
+          "cost": 176,
+          "location": "Calgary Padel Club",
+          "area": "Main Reception",
+          "break": "30 min",
+          "notes": "Evening league arrivals and guest waivers."
+        },
+        {
+          "employeeId": "sj",
+          "department": "Member Services",
+          "role": "Front Desk Lead",
+          "dayIndex": 3,
+          "start": "7:30 AM",
+          "end": "3:30 PM",
+          "hours": 8,
+          "cost": 192,
+          "location": "Calgary Padel Club",
+          "area": "Main Reception",
+          "break": "30 min"
+        },
+        {
+          "employeeId": null,
+          "department": "Member Services",
+          "role": "Member Services",
+          "dayIndex": 5,
+          "start": "2:00 PM",
+          "end": "8:00 PM",
+          "hours": 6,
+          "cost": 132,
+          "location": "Calgary Padel Club",
+          "area": "Main Reception",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "mr",
+          "department": "Racquet Sports",
+          "role": "Padel Instructor",
+          "dayIndex": 0,
+          "start": "9:00 AM",
+          "end": "5:00 PM",
+          "hours": 8,
+          "cost": 304,
+          "location": "Calgary Padel Club",
+          "area": "Courts 1-2",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "aw",
+          "department": "Racquet Sports",
+          "role": "Head Padel Pro",
+          "dayIndex": 2,
+          "start": "11:00 AM",
+          "end": "7:00 PM",
+          "hours": 8,
+          "cost": 336,
+          "location": "Calgary Padel Club",
+          "area": "Courts 3-4",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "mr",
+          "department": "Racquet Sports",
+          "role": "Padel Instructor",
+          "dayIndex": 3,
+          "start": "12:00 PM",
+          "end": "8:00 PM",
+          "hours": 8,
+          "cost": 304,
+          "location": "Calgary Padel Club",
+          "area": "Courts 1-2",
+          "break": "30 min",
+          "notes": "League warm-up court and two private lessons."
+        },
+        {
+          "employeeId": "aw",
+          "department": "Racquet Sports",
+          "role": "Head Padel Pro",
+          "dayIndex": 5,
+          "start": "8:00 AM",
+          "end": "4:00 PM",
+          "hours": 8,
+          "cost": 336,
+          "location": "Calgary Padel Club",
+          "area": "Courts 3-4",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "mc",
+          "department": "Facility Operations",
+          "role": "Facility Supervisor",
+          "dayIndex": 0,
+          "start": "6:00 AM",
+          "end": "2:00 PM",
+          "hours": 8,
+          "cost": 224,
+          "location": "Calgary Padel Club",
+          "area": "All Courts",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "db",
+          "department": "Facility Operations",
+          "role": "Court Attendant",
+          "dayIndex": 3,
+          "start": "3:00 PM",
+          "end": "10:00 PM",
+          "hours": 7,
+          "cost": 147,
+          "location": "Calgary Padel Club",
+          "area": "Courts 1-4",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "mc",
+          "department": "Facility Operations",
+          "role": "Facility Supervisor",
+          "dayIndex": 4,
+          "start": "6:00 AM",
+          "end": "2:00 PM",
+          "hours": 8,
+          "cost": 224,
+          "location": "Calgary Padel Club",
+          "area": "All Courts",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "ep",
+          "department": "Member Services",
+          "role": "Member Services",
+          "dayIndex": 2,
+          "start": "2:00 PM",
+          "end": "10:00 PM",
+          "hours": 8,
+          "cost": 176,
+          "location": "Calgary Padel Club",
+          "area": "Fitness Floor",
+          "break": "30 min"
+        },
+        {
+          "employeeId": "da",
+          "department": "Facility Operations",
+          "role": "Court Attendant",
+          "dayIndex": 1,
+          "start": "3:00 PM",
+          "end": "10:00 PM",
+          "hours": 7,
+          "cost": 147,
+          "location": "Calgary Padel Club",
+          "area": "Maintenance",
+          "break": "30 min"
+        },
+        {
+          "employeeId": null,
+          "department": "Racquet Sports",
+          "role": "Tennis Pro",
+          "dayIndex": 6,
+          "start": "9:00 AM",
+          "end": "1:00 PM",
+          "hours": 4,
+          "cost": 152,
+          "location": "Calgary Padel Club",
+          "area": "Courts 3-4",
+          "break": "None"
+        }
+      ]
+    }
+  ],
+  "INITIAL_SHIFTS": [
+    {
+      "id": "sh-1",
+      "employeeId": "sj",
+      "department": "Member Services",
+      "role": "Front Desk Lead",
+      "dayIndex": 0,
+      "start": "7:30 AM",
+      "end": "3:30 PM",
+      "hours": 8,
+      "cost": 192,
+      "location": "Calgary Padel Club",
+      "area": "Main Reception",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-2",
+      "employeeId": "nc",
+      "department": "Member Services",
+      "role": "Member Services",
+      "dayIndex": 1,
+      "start": "12:00 PM",
+      "end": "8:00 PM",
+      "hours": 8,
+      "cost": 176,
+      "location": "Calgary Padel Club",
+      "area": "Main Reception",
+      "break": "30 min",
+      "notes": "Evening league arrivals and guest waivers.",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-3",
+      "employeeId": "sj",
+      "department": "Member Services",
+      "role": "Front Desk Lead",
+      "dayIndex": 3,
+      "start": "7:30 AM",
+      "end": "3:30 PM",
+      "hours": 8,
+      "cost": 192,
+      "location": "Calgary Padel Club",
+      "area": "Main Reception",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-4",
+      "employeeId": null,
+      "department": "Member Services",
+      "role": "Member Services",
+      "dayIndex": 5,
+      "start": "2:00 PM",
+      "end": "8:00 PM",
+      "hours": 6,
+      "cost": 132,
+      "location": "Calgary Padel Club",
+      "area": "Main Reception",
+      "break": "30 min",
+      "status": "Open"
+    },
+    {
+      "id": "sh-5",
+      "employeeId": "mr",
+      "department": "Racquet Sports",
+      "role": "Padel Instructor",
+      "dayIndex": 0,
+      "start": "9:00 AM",
+      "end": "5:00 PM",
+      "hours": 8,
+      "cost": 304,
+      "location": "Calgary Padel Club",
+      "area": "Courts 1-2",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-6",
+      "employeeId": "aw",
+      "department": "Racquet Sports",
+      "role": "Head Padel Pro",
+      "dayIndex": 2,
+      "start": "11:00 AM",
+      "end": "7:00 PM",
+      "hours": 8,
+      "cost": 336,
+      "location": "Calgary Padel Club",
+      "area": "Courts 3-4",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-7",
+      "employeeId": "mr",
+      "department": "Racquet Sports",
+      "role": "Padel Instructor",
+      "dayIndex": 3,
+      "start": "12:00 PM",
+      "end": "8:00 PM",
+      "hours": 8,
+      "cost": 304,
+      "location": "Calgary Padel Club",
+      "area": "Courts 1-2",
+      "break": "30 min",
+      "notes": "League warm-up court and two private lessons.",
+      "status": "Conflict",
+      "conflictReason": "Mateo is unavailable after 6:00 PM on Thursdays. Move or shorten this shift before publishing."
+    },
+    {
+      "id": "sh-8",
+      "employeeId": "aw",
+      "department": "Racquet Sports",
+      "role": "Head Padel Pro",
+      "dayIndex": 5,
+      "start": "8:00 AM",
+      "end": "4:00 PM",
+      "hours": 8,
+      "cost": 336,
+      "location": "Calgary Padel Club",
+      "area": "Courts 3-4",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-9",
+      "employeeId": "mc",
+      "department": "Facility Operations",
+      "role": "Facility Supervisor",
+      "dayIndex": 0,
+      "start": "6:00 AM",
+      "end": "2:00 PM",
+      "hours": 8,
+      "cost": 224,
+      "location": "Calgary Padel Club",
+      "area": "All Courts",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-10",
+      "employeeId": "db",
+      "department": "Facility Operations",
+      "role": "Court Attendant",
+      "dayIndex": 3,
+      "start": "3:00 PM",
+      "end": "10:00 PM",
+      "hours": 7,
+      "cost": 147,
+      "location": "Calgary Padel Club",
+      "area": "Courts 1-4",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-11",
+      "employeeId": "mc",
+      "department": "Facility Operations",
+      "role": "Facility Supervisor",
+      "dayIndex": 4,
+      "start": "6:00 AM",
+      "end": "2:00 PM",
+      "hours": 8,
+      "cost": 224,
+      "location": "Calgary Padel Club",
+      "area": "All Courts",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-12",
+      "employeeId": "ep",
+      "department": "Member Services",
+      "role": "Member Services",
+      "dayIndex": 2,
+      "start": "2:00 PM",
+      "end": "10:00 PM",
+      "hours": 8,
+      "cost": 176,
+      "location": "Calgary Padel Club",
+      "area": "Fitness Floor",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-13",
+      "employeeId": "da",
+      "department": "Facility Operations",
+      "role": "Court Attendant",
+      "dayIndex": 1,
+      "start": "3:00 PM",
+      "end": "10:00 PM",
+      "hours": 7,
+      "cost": 147,
+      "location": "Calgary Padel Club",
+      "area": "Maintenance",
+      "break": "30 min",
+      "status": "Scheduled"
+    },
+    {
+      "id": "sh-14",
+      "employeeId": null,
+      "department": "Racquet Sports",
+      "role": "Tennis Pro",
+      "dayIndex": 6,
+      "start": "9:00 AM",
+      "end": "1:00 PM",
+      "hours": 4,
+      "cost": 152,
+      "location": "Calgary Padel Club",
+      "area": "Courts 3-4",
+      "break": "None",
+      "status": "Open"
+    }
+  ],
+  "INITIAL_STAFF": [
+    {
+      "id": "sj",
+      "name": "Sarah Johnson",
+      "role": "Admin",
+      "jobTitle": "Front Desk Lead",
+      "department": "Member Services",
+      "email": "sarah.johnson@courtnexa.com",
+      "phone": "(555) 123-4567",
+      "joined": "Jan 2023",
+      "active": true,
+      "avatarTone": "teal",
+      "availability": [
+        {
+          "dayOfWeek": 1,
+          "start": "7:00 AM",
+          "end": "4:00 PM"
+        },
+        {
+          "dayOfWeek": 2,
+          "start": "7:00 AM",
+          "end": "4:00 PM"
+        },
+        {
+          "dayOfWeek": 3,
+          "start": "7:00 AM",
+          "end": "4:00 PM"
+        },
+        {
+          "dayOfWeek": 4,
+          "start": "7:00 AM",
+          "end": "4:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [
+        {
+          "id": "c1",
+          "name": "CPR / First Aid",
+          "status": "Current",
+          "expires": "Mar 2027"
+        },
+        {
+          "id": "c2",
+          "name": "POS Systems",
+          "status": "Current"
+        }
+      ],
+      "preferredHours": "32-36 hrs/week, mornings",
+      "managerNotes": [
+        {
+          "id": "mn1",
+          "author": "Priya Shah",
+          "date": "Jun 2, 2026",
+          "note": "Great with escalations — route difficult member calls to her first."
+        }
+      ]
+    },
+    {
+      "id": "mc",
+      "name": "Michael Chen",
+      "role": "Manager",
+      "jobTitle": "Facility Supervisor",
+      "department": "Facility Operations",
+      "email": "michael.chen@courtnexa.com",
+      "phone": "(555) 231-9082",
+      "joined": "Mar 2023",
+      "active": true,
+      "avatarTone": "violet",
+      "availability": [
+        {
+          "dayOfWeek": 1,
+          "start": "6:00 AM",
+          "end": "2:00 PM"
+        },
+        {
+          "dayOfWeek": 4,
+          "start": "6:00 AM",
+          "end": "2:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [
+        {
+          "id": "c3",
+          "name": "Pool & Facility Safety",
+          "status": "Current",
+          "expires": "Nov 2026"
+        },
+        {
+          "id": "c4",
+          "name": "Forklift Operator",
+          "status": "Expiring soon",
+          "expires": "Sep 2026"
+        }
+      ],
+      "preferredHours": "35-40 hrs/week, early mornings",
+      "managerNotes": []
+    },
+    {
+      "id": "ar",
+      "name": "Alex Rivera",
+      "role": "Trainer",
+      "jobTitle": "Tennis Pro",
+      "department": "Racquet Sports",
+      "email": "alex.rivera@courtnexa.com",
+      "phone": "(555) 442-3311",
+      "joined": "Aug 2023",
+      "active": true,
+      "avatarTone": "sky",
+      "availability": [
+        {
+          "dayOfWeek": 1,
+          "start": "6:00 AM",
+          "end": "10:00 AM"
+        },
+        {
+          "dayOfWeek": 3,
+          "start": "6:00 AM",
+          "end": "10:00 AM"
+        },
+        {
+          "dayOfWeek": 5,
+          "start": "4:00 PM",
+          "end": "8:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [
+        {
+          "id": "c5",
+          "name": "USPTA Certified",
+          "status": "Current",
+          "expires": "Jan 2028"
+        }
+      ],
+      "preferredHours": "20 hrs/week, early AM clinics",
+      "managerNotes": []
+    },
+    {
+      "id": "cm",
+      "name": "Coach Martinez",
+      "role": "Trainer",
+      "jobTitle": "Padel Instructor",
+      "department": "Racquet Sports",
+      "email": "coach.martinez@courtnexa.com",
+      "phone": "(555) 610-4482",
+      "joined": "Feb 2024",
+      "active": true,
+      "avatarTone": "sky",
+      "availability": [
+        {
+          "dayOfWeek": 2,
+          "start": "9:00 AM",
+          "end": "5:00 PM"
+        },
+        {
+          "dayOfWeek": 4,
+          "start": "9:00 AM",
+          "end": "5:00 PM"
+        },
+        {
+          "dayOfWeek": 6,
+          "start": "9:00 AM",
+          "end": "5:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [
+        {
+          "id": "c6",
+          "name": "Padel Federation Level 2",
+          "status": "Current",
+          "expires": "May 2027"
+        }
+      ],
+      "preferredHours": "15-20 hrs/week",
+      "managerNotes": [
+        {
+          "id": "mn2",
+          "author": "Ava Williams",
+          "date": "Jul 5, 2026",
+          "note": "Zero shifts scheduled this week — check in, may need coverage assigned."
+        }
+      ]
+    },
+    {
+      "id": "ep",
+      "name": "Emily Park",
+      "role": "Staff",
+      "jobTitle": "Member Services",
+      "department": "Member Services",
+      "email": "emily.park@courtnexa.com",
+      "phone": "(555) 774-9021",
+      "joined": "Sep 2024",
+      "active": true,
+      "avatarTone": "teal",
+      "availability": [
+        {
+          "dayOfWeek": 2,
+          "start": "2:00 PM",
+          "end": "10:00 PM"
+        },
+        {
+          "dayOfWeek": 4,
+          "start": "2:00 PM",
+          "end": "10:00 PM"
+        },
+        {
+          "dayOfWeek": 6,
+          "start": "9:00 AM",
+          "end": "5:00 PM"
+        }
+      ],
+      "unavailable": [
+        {
+          "dayOfWeek": 0,
+          "reason": "Not available Sunday mornings before 11 AM",
+          "beforeHour": 11
+        }
+      ],
+      "certifications": [
+        {
+          "id": "c7",
+          "name": "Pro Shop POS",
+          "status": "Current"
+        }
+      ],
+      "preferredHours": "20-24 hrs/week, afternoons/evenings",
+      "managerNotes": []
+    },
+    {
+      "id": "da",
+      "name": "Diego Alvarez",
+      "role": "Staff",
+      "jobTitle": "Court Attendant",
+      "department": "Facility Operations",
+      "email": "diego.alvarez@courtnexa.com",
+      "phone": "(555) 883-2210",
+      "joined": "Nov 2024",
+      "active": true,
+      "avatarTone": "violet",
+      "availability": [
+        {
+          "dayOfWeek": 1,
+          "start": "3:00 PM",
+          "end": "10:00 PM"
+        },
+        {
+          "dayOfWeek": 3,
+          "start": "3:00 PM",
+          "end": "10:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [],
+      "preferredHours": "16 hrs/week, evenings",
+      "managerNotes": []
+    },
+    {
+      "id": "ps",
+      "name": "Priya Shah",
+      "role": "Manager",
+      "jobTitle": "Ops Manager",
+      "department": "Facility Operations",
+      "email": "priya.shah@courtnexa.com",
+      "phone": "(555) 220-1128",
+      "joined": "Jun 2024",
+      "active": true,
+      "avatarTone": "violet",
+      "availability": [
+        {
+          "dayOfWeek": 1,
+          "start": "8:00 AM",
+          "end": "4:00 PM"
+        },
+        {
+          "dayOfWeek": 3,
+          "start": "8:00 AM",
+          "end": "4:00 PM"
+        },
+        {
+          "dayOfWeek": 5,
+          "start": "8:00 AM",
+          "end": "4:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [
+        {
+          "id": "c8",
+          "name": "CPR / First Aid",
+          "status": "Expired",
+          "expires": "Feb 2026"
+        }
+      ],
+      "preferredHours": "30 hrs/week",
+      "managerNotes": []
+    },
+    {
+      "id": "jl",
+      "name": "Jordan Lee",
+      "role": "Trainer",
+      "jobTitle": "Padel Instructor",
+      "department": "Racquet Sports",
+      "email": "jordan.lee@courtnexa.com",
+      "phone": "(555) 902-6620",
+      "joined": "Oct 2025",
+      "active": false,
+      "avatarTone": "slate",
+      "availability": [],
+      "unavailable": [],
+      "certifications": [],
+      "preferredHours": "On leave",
+      "managerNotes": [
+        {
+          "id": "mn3",
+          "author": "Sarah Johnson",
+          "date": "Jul 1, 2026",
+          "note": "Inactive — extended leave, do not schedule."
+        }
+      ]
+    },
+    {
+      "id": "nc",
+      "name": "Nina Clarke",
+      "role": "Staff",
+      "jobTitle": "Member Services",
+      "department": "Member Services",
+      "email": "nina.clarke@courtnexa.com",
+      "phone": "(555) 310-7742",
+      "joined": "Apr 2024",
+      "active": true,
+      "avatarTone": "teal",
+      "availability": [
+        {
+          "dayOfWeek": 2,
+          "start": "11:00 AM",
+          "end": "8:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [
+        {
+          "id": "c9",
+          "name": "POS Systems",
+          "status": "Current"
+        }
+      ],
+      "preferredHours": "18-22 hrs/week",
+      "managerNotes": []
+    },
+    {
+      "id": "mr",
+      "name": "Mateo Ruiz",
+      "role": "Trainer",
+      "jobTitle": "Padel Instructor",
+      "department": "Racquet Sports",
+      "email": "mateo.ruiz@courtnexa.com",
+      "phone": "(555) 118-2290",
+      "joined": "May 2023",
+      "active": true,
+      "avatarTone": "sky",
+      "availability": [
+        {
+          "dayOfWeek": 1,
+          "start": "9:00 AM",
+          "end": "5:00 PM"
+        },
+        {
+          "dayOfWeek": 3,
+          "start": "9:00 AM",
+          "end": "5:00 PM"
+        },
+        {
+          "dayOfWeek": 4,
+          "start": "9:00 AM",
+          "end": "6:00 PM"
+        }
+      ],
+      "unavailable": [
+        {
+          "dayOfWeek": 4,
+          "afterHour": 18,
+          "reason": "Approved availability limit: after 6 PM on Thursdays"
+        }
+      ],
+      "certifications": [
+        {
+          "id": "c10",
+          "name": "Padel Federation Level 3",
+          "status": "Current",
+          "expires": "Aug 2027"
+        }
+      ],
+      "preferredHours": "32 hrs/week",
+      "managerNotes": []
+    },
+    {
+      "id": "aw",
+      "name": "Ava Williams",
+      "role": "Manager",
+      "jobTitle": "Head Padel Pro",
+      "department": "Racquet Sports",
+      "email": "ava.williams@courtnexa.com",
+      "phone": "(555) 774-3392",
+      "joined": "Jan 2022",
+      "active": true,
+      "avatarTone": "sky",
+      "availability": [
+        {
+          "dayOfWeek": 2,
+          "start": "11:00 AM",
+          "end": "7:00 PM"
+        },
+        {
+          "dayOfWeek": 5,
+          "start": "8:00 AM",
+          "end": "4:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [
+        {
+          "id": "c11",
+          "name": "Padel Federation Level 3",
+          "status": "Current",
+          "expires": "Dec 2026"
+        },
+        {
+          "id": "c12",
+          "name": "CPR / First Aid",
+          "status": "Current",
+          "expires": "Oct 2026"
+        }
+      ],
+      "preferredHours": "35 hrs/week",
+      "managerNotes": []
+    },
+    {
+      "id": "db",
+      "name": "Devin Brooks",
+      "role": "Staff",
+      "jobTitle": "Court Attendant",
+      "department": "Facility Operations",
+      "email": "devin.brooks@courtnexa.com",
+      "phone": "(555) 665-1123",
+      "joined": "Feb 2025",
+      "active": true,
+      "avatarTone": "violet",
+      "availability": [
+        {
+          "dayOfWeek": 3,
+          "start": "3:00 PM",
+          "end": "10:00 PM"
+        }
+      ],
+      "unavailable": [],
+      "certifications": [],
+      "preferredHours": "12-16 hrs/week",
+      "managerNotes": []
+    }
+  ],
+  "INITIAL_TASKS": [
+    {
+      "id": "t1",
+      "title": "Follow up with Shea",
+      "detail": "Shay indicated a desire for all five of the company's divisions' services, especially showing interest in paving. Caleb requested Shay send an email with the property addresses and scope of desired services. Next step is to schedule a proper walk-through.",
+      "state": "To Do",
+      "priority": "Normal",
+      "bucket": "Outbox",
+      "labels": [
+        "follow up"
+      ],
+      "duration": "30m",
+      "due": "Feb 21",
+      "overdueDays": 22,
+      "assigneeId": null,
+      "category": "Sales",
+      "createdAt": "Jan 30"
+    },
+    {
+      "id": "t2",
+      "title": "Confirm court resurfacing quote",
+      "detail": "Get final numbers from the vendor and share with ownership before Friday.",
+      "state": "In Progress",
+      "priority": "High",
+      "bucket": "Today",
+      "labels": [
+        "ops",
+        "vendor"
+      ],
+      "duration": "1h",
+      "due": "Today",
+      "assigneeId": "mc",
+      "category": "Operations",
+      "createdAt": "Jul 18"
+    },
+    {
+      "id": "t3",
+      "title": "Onboard new front-desk hire",
+      "detail": "Provision Nexa account, POS PIN, and complete first-week checklist.",
+      "state": "To Do",
+      "priority": "Normal",
+      "bucket": "Upcoming",
+      "labels": [
+        "onboarding"
+      ],
+      "duration": "45m",
+      "due": "Mon",
+      "assigneeId": "sj",
+      "category": "Operations",
+      "createdAt": "Jul 17"
+    },
+    {
+      "id": "t4",
+      "title": "Review March membership renewals",
+      "detail": "Flag members likely to churn and route to the Sales queue.",
+      "state": "To Do",
+      "priority": "High",
+      "bucket": "Today",
+      "labels": [
+        "retention"
+      ],
+      "duration": "30m",
+      "due": "Today",
+      "assigneeId": "ps",
+      "category": "Sales",
+      "createdAt": "Jul 19"
+    },
+    {
+      "id": "t5",
+      "title": "Restock pro shop grip tape",
+      "detail": "Down to 6 units, reorder from Head + Babolat.",
+      "state": "To Do",
+      "priority": "Low",
+      "bucket": "Inbox",
+      "labels": [
+        "pro shop"
+      ],
+      "duration": "15m",
+      "due": "This week",
+      "assigneeId": "ep",
+      "category": "Operations",
+      "createdAt": "Jul 16"
+    },
+    {
+      "id": "t6",
+      "title": "Replace flickering light — Court 3",
+      "detail": "Reported during closing checklist. Facilities vendor ticket needed.",
+      "state": "To Do",
+      "priority": "Urgent",
+      "bucket": "Today",
+      "labels": [
+        "maintenance"
+      ],
+      "duration": "20m",
+      "due": "Today",
+      "overdueDays": 2,
+      "assigneeId": "mc",
+      "category": "Operations",
+      "createdAt": "Jul 17",
+      "linkedLogbookId": "lb-3"
+    }
+  ],
+  "INITIAL_TIME_OFF": [
+    {
+      "id": "to-1",
+      "employeeId": "nc",
+      "dayIndices": [
+        4,
+        5
+      ],
+      "kind": "PTO",
+      "reason": "Family wedding — out of town.",
+      "submittedAt": "Jul 12",
+      "status": "Pending"
+    },
+    {
+      "id": "to-2",
+      "employeeId": "db",
+      "dayIndices": [
+        2
+      ],
+      "kind": "Unpaid",
+      "reason": "Personal appointment.",
+      "submittedAt": "Jul 10",
+      "status": "Pending"
+    },
+    {
+      "id": "to-3",
+      "employeeId": "mr",
+      "dayIndices": [
+        3
+      ],
+      "kind": "PTO",
+      "reason": "Certification recert exam.",
+      "submittedAt": "Jul 08",
+      "status": "Approved"
+    }
+  ],
+  "INITIAL_TRADES": [
+    {
+      "id": "tr-1",
+      "fromShiftId": "sh-3",
+      "toShiftId": null,
+      "toEmployeeId": "nc",
+      "proposedAt": "Jul 15",
+      "status": "Pending",
+      "message": "Any chance you can cover this Thursday morning? Owe you one."
+    }
+  ]
+}
