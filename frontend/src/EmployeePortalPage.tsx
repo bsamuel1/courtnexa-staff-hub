@@ -19,22 +19,31 @@ type Screen = 'my-schedule' | 'shift-details' | 'open-shifts' | 'tasks' | 'profi
 const EmployeePortalPage: React.FC<{headerActions: HTMLElement | null}> = ({headerActions}) => {
   const [screen, setScreen] = React.useState<Screen>('my-schedule');
   const [activeShiftId, setActiveShiftId] = React.useState<string | null>(null);
+  const [shiftDay, setShiftDay] = React.useState<number | null>(null);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const [focusTaskId, setFocusTaskId] = React.useState<string | null>(null);
   const { session, staff, publishedShifts, tasks, acknowledgements, taskNotifications, week, setWeek, calendar } = useStaffHub();
   React.useEffect(() => {
     setScreen(current => current === 'shift-details' ? 'my-schedule' : current);
     setActiveShiftId(null);
+    setShiftDay(null);
   }, [week]);
   const meId = session.staffId;
   const me = staff.find((s) => s.id === meId);
   if (!me) return <p role="alert" className="p-6">Your staff profile is unavailable.</p>;
 
-  const openShiftDetails = (shiftId: string) => {
+  const openShiftDetails = (shiftId: string, fromDay: number | null = null) => {
     setNotificationsOpen(false);
+    setShiftDay(fromDay);
     setActiveShiftId(shiftId);
     setScreen('shift-details');
   };
+
+  function navigate(next: Screen) {
+    setShiftDay(null);
+    setActiveShiftId(null);
+    setScreen(next);
+  }
 
   const myPendingAcks = acknowledgements.filter((a) => a.staffId === meId && a.status === 'Pending');
   const myTasks = tasks.filter(task => task.assigneeIds.includes(me.id) && task.state !== 'Done');
@@ -66,14 +75,21 @@ const EmployeePortalPage: React.FC<{headerActions: HTMLElement | null}> = ({head
         </div>
       </div>
       {notificationsOpen && <NotificationsPanel onClose={() => setNotificationsOpen(false)} onOpenShift={openShiftDetails}
-        onOpenTask={id => { setNotificationsOpen(false); setFocusTaskId(id); setScreen('tasks'); }} />}
+        onOpenTask={id => { setNotificationsOpen(false); setFocusTaskId(id); navigate('tasks'); }} />}
       <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-[minmax(0,600px)_minmax(260px,1fr)]">
         <section className="relative flex min-h-0 min-w-0 flex-col sm:h-[min(820px,80dvh)] sm:min-h-[440px] overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 pt-4 shadow-sm">
               {screen === 'my-schedule' && (
-                <MyScheduleScreen me={me} onOpenShift={openShiftDetails} onOpenOpenShifts={() => setScreen('open-shifts')} />
+                <MyScheduleScreen me={me} myShifts={myShifts}
+                  focusDay={shiftDay ?? myShifts.find(s => s.id === activeShiftId)?.dayIndex}
+                  onOpenDay={setShiftDay} onOpenShift={openShiftDetails} onOpenOpenShifts={() => navigate('open-shifts')} />
+              )}
+              {screen === 'my-schedule' && shiftDay !== null && (
+                <DayShiftsDialog date={calendar.dateLabel(shiftDay)} shifts={myShifts.filter(s => s.dayIndex === shiftDay)}
+                  onClose={() => setShiftDay(null)} onOpenShift={id => openShiftDetails(id, shiftDay)} />
               )}
               {screen === 'shift-details' && activeShiftId && (
-                <ShiftDetailsScreen shiftId={activeShiftId} onBack={() => setScreen('my-schedule')} />
+                <ShiftDetailsScreen shiftId={activeShiftId} onBack={() => setScreen('my-schedule')}
+                  backLabel={shiftDay === null ? 'Back to schedule' : 'Back to shifts for ' + calendar.dateLabel(shiftDay)} />
               )}
               {screen === 'open-shifts' && <OpenShiftsScreen me={me} onBack={() => setScreen('my-schedule')} onOpenShift={openShiftDetails} />}
               {screen === 'tasks' && <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-24">
@@ -81,13 +97,13 @@ const EmployeePortalPage: React.FC<{headerActions: HTMLElement | null}> = ({head
               </div>}
               {screen === 'profile' && <ProfileScreen me={me} onBack={() => setScreen('my-schedule')} />}
 
-              <BottomNav screen={screen} setScreen={setScreen} notifCount={notifCount} onNotifications={() => setNotificationsOpen(true)} />
+              <BottomNav screen={screen} setScreen={navigate} notifCount={notifCount} onNotifications={() => setNotificationsOpen(true)} />
         </section>
         <aside className="hidden self-start rounded-3xl border border-slate-100 bg-white p-6 shadow-sm lg:block">
           <h2 className="font-display text-xl font-black">Your week</h2>
           <p className="mt-1 text-sm text-slate-500">{calendar.weekLabel}</p>
           <div className="my-4 grid grid-cols-2 gap-3">
-            <button onClick={()=>setScreen('tasks')} className="rounded-xl bg-teal-50 p-4 text-left"><strong className="block text-2xl">{myTasks.length}</strong><span className="text-sm">Open tasks</span></button>
+            <button onClick={()=>navigate('tasks')} className="rounded-xl bg-teal-50 p-4 text-left"><strong className="block text-2xl">{myTasks.length}</strong><span className="text-sm">Open tasks</span></button>
             <button onClick={()=>setNotificationsOpen(true)} className="rounded-xl bg-amber-50 p-4 text-left"><strong className="block text-2xl">{notifCount}</strong><span className="text-sm">Notifications</span></button>
           </div>
           {myShifts.map((s) => <button key={s.id} onClick={() => openShiftDetails(s.id)} className="block w-full border-t py-3 text-left hover:text-teal-700">
@@ -103,14 +119,18 @@ const EmployeePortalPage: React.FC<{headerActions: HTMLElement | null}> = ({head
 // Screens
 // ============================================================
 
-const MyScheduleScreen: React.FC<{ me: StaffMember; onOpenShift: (id: string) => void; onOpenOpenShifts: () => void }> = ({
-  me,
-  onOpenShift,
-  onOpenOpenShifts,
+const MyScheduleScreen: React.FC<{
+  me: StaffMember;
+  myShifts: Shift[];
+  focusDay?: number;
+  onOpenDay: (day: number) => void;
+  onOpenShift: (id: string) => void;
+  onOpenOpenShifts: () => void;
+}> = ({
+  me, myShifts, focusDay, onOpenDay, onOpenShift, onOpenOpenShifts,
 }) => {
-  const { calendar, publishedShifts: shifts, acknowledgements, checklistInstances } = useStaffHub();
+  const { calendar, acknowledgements, checklistInstances } = useStaffHub();
   const { numbers, now: clock } = calendar;
-  const myShifts = shifts.filter((s) => s.employeeId === me.id).sort((a, b) => a.dayIndex - b.dayIndex || timeToHour(a.start) - timeToHour(b.start));
   const pendingAck = acknowledgements.find((a) => a.staffId === me.id && a.status === 'Pending');
 
   const upNext = (() => {
@@ -189,19 +209,21 @@ const MyScheduleScreen: React.FC<{ me: StaffMember; onOpenShift: (id: string) =>
         <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5 mb-6 text-sm text-slate-400">No upcoming shifts this week.</div>
       )}
 
-      <div className="flex items-center justify-between mb-3">
-        <div className="font-display font-black text-lg text-charcoal">This week</div>
-      </div>
-      <div className="grid grid-cols-7 gap-1.5 mb-3">
+      <h3 id="staff-week-heading" className="mb-3 font-display font-black text-lg text-charcoal">This week</h3>
+      <div role="group" aria-labelledby="staff-week-heading" className="grid grid-cols-7 gap-1.5 mb-3">
         {WEEK_DAYS.map((d, i) => {
-          const hasShift = myShifts.some((s) => s.dayIndex === i);
+          const shifts = myShifts.filter(s => s.dayIndex === i);
           const active = i === clock.dayIndex;
           return (
-            <div key={d} className={`aspect-[3/5] rounded-xl border flex flex-col items-center justify-center ${active ? 'bg-[#0D9488] border-[#0D9488] text-white' : 'bg-white border-slate-200 text-charcoal'}`}>
-              <div className="text-[10px] font-bold opacity-70">{d[0]}</div>
-              <div className="font-display font-black text-lg mt-0.5">{numbers[i]}</div>
-              {hasShift && <div className={`w-1.5 h-1.5 rounded-full mt-1 ${active ? 'bg-white' : 'bg-[#0D9488]'}`} />}
-            </div>
+            <button key={d} type="button" autoFocus={focusDay === i} aria-current={active ? 'date' : undefined}
+              aria-label={calendar.dateLabel(i) + ', ' + shifts.length + (shifts.length === 1 ? ' shift' : ' shifts')}
+              aria-haspopup={shifts.length === 1 ? undefined : 'dialog'}
+              onClick={() => shifts.length === 1 ? onOpenShift(shifts[0].id) : onOpenDay(i)}
+              className={`aspect-[3/5] min-h-11 rounded-xl border flex flex-col items-center justify-center hover:border-teal-600 ${active ? 'bg-[#0D9488] border-[#0D9488] text-white' : 'bg-white border-slate-200 text-charcoal hover:bg-teal-50'}`}>
+              <span className="text-[10px] font-bold opacity-70">{d[0]}</span>
+              <span className="font-display font-black text-lg mt-0.5">{numbers[i]}</span>
+              {shifts.length > 0 && <span className={`w-1.5 h-1.5 rounded-full mt-1 ${active ? 'bg-white' : 'bg-[#0D9488]'}`} />}
+            </button>
           );
         })}
       </div>
@@ -221,7 +243,29 @@ const MyScheduleScreen: React.FC<{ me: StaffMember; onOpenShift: (id: string) =>
   );
 };
 
-const ShiftDetailsScreen: React.FC<{ shiftId: string; onBack: () => void }> = ({ shiftId, onBack }) => {
+function DayShiftsDialog({date, shifts, onOpenShift, onClose}: {
+  date: string; shifts: Shift[]; onOpenShift: (id: string) => void; onClose: () => void;
+}) {
+  return <CenterModalShell ariaLabel="Daily shifts" widthClass="max-w-md" onClose={onClose}>
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h2 className="font-display text-xl font-black text-charcoal">{date}</h2>
+      <CloseBtn onClick={onClose} />
+    </div>
+    {shifts.length === 0 ? <p className="text-sm text-slate-600">You have no shifts scheduled for this day.</p>
+      : <ul className="space-y-2">{shifts.map(shift => <li key={shift.id}>
+        <button type="button" onClick={() => onOpenShift(shift.id)}
+          className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-left hover:border-teal-500">
+          <span>
+            <strong className="block text-sm text-charcoal">{shift.start} – {shift.end}</strong>
+            <span className="text-sm text-slate-600">{shift.role}{shift.area && ' · ' + shift.area}</span>
+          </span>
+          <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-teal-700" />
+        </button>
+      </li>)}</ul>}
+  </CenterModalShell>;
+}
+
+const ShiftDetailsScreen: React.FC<{ shiftId: string; onBack: () => void; backLabel: string }> = ({ shiftId, onBack, backLabel }) => {
   const { calendar, publishedShifts, session, notify, acknowledgements, respondAcknowledgement, checklistInstances, toggleChecklistItem, flagChecklistIssue } = useStaffHub();
   const { dateLabel } = calendar;
   const [flag,setFlag] = React.useState<{id:string; text:string}|null>(null);
@@ -229,13 +273,13 @@ const ShiftDetailsScreen: React.FC<{ shiftId: string; onBack: () => void }> = ({
   const ack = acknowledgements.find((a) => a.shiftId === shiftId && a.staffId === session.staffId && a.status === 'Pending');
   const checklist = checklistInstances.find((c) => c.id === shift?.checklistInstanceId);
 
-  if (!shift) return <div className="space-y-3 p-5"><button onClick={onBack} className="font-bold text-teal-700">← My schedule</button>
+  if (!shift) return <div className="space-y-3 p-5"><button onClick={onBack} className="font-bold text-teal-700">← {backLabel}</button>
     <p>This shift is no longer assigned to you.</p></div>;
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar px-5 pt-2 pb-24">
       <div className="flex items-center justify-between mb-4">
-        <button aria-label="Back to schedule" onClick={onBack} className="w-9 h-9 rounded-full flex items-center justify-center text-charcoal">
+        <button autoFocus aria-label={backLabel} onClick={onBack} className="w-9 h-9 rounded-full flex items-center justify-center text-charcoal">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <h2 className="font-display font-black text-lg text-charcoal">Shift details</h2>
