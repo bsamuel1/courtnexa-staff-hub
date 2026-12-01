@@ -71,6 +71,80 @@ class HubApiTests(TestCase):
         edited = self.send("updateTask", {"id": assigned["result"], "patch": {"priority": "High"}}, revision=1)
         self.assertEqual(edited.status_code, 200)
 
+    def test_staff_saves_their_own_weekly_hours_for_the_manager_schedule(self):
+        windows = [
+            {"dayOfWeek": 1, "start": "8:00 AM", "end": "12:00 PM"},
+            {"dayOfWeek": 1, "start": "1:00 PM", "end": "5:00 PM"},
+            {"dayOfWeek": 4, "start": "9:00 AM", "end": "2:30 PM"},
+        ]
+        blocked = [{"dayOfWeek": 3, "reason": "Training"}]
+        self.employee.unavailable = blocked
+        self.employee.save(update_fields=["unavailable"])
+        self.sign_in(self.employee)
+        saved = self.send("updateMyAvailability", {"availability": windows}, view="employee")
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual(saved.json()["result"], self.employee.pk)
+        self.assertEqual(saved.json()["state"]["revision"], 1)
+        mine = next(p for p in saved.json()["state"]["staff"] if p["id"] == self.employee.pk)
+        self.assertEqual((mine["availability"], mine["unavailable"]), (windows, blocked))
+        stale = self.send("updateMyAvailability", {"availability": []}, revision=0)
+        self.assertEqual(stale.status_code, 409)
+
+        self.sign_in(self.admin)
+        roster = self.client.get("/api/v1/hub/?view=manager").json()["staff"]
+        self.assertEqual(next(p["availability"] for p in roster if p["id"] == self.employee.pk), windows)
+        shift = {"week": "2026-07-20", "department": "Member Services", "role": "Reception",
+                 "start": "09:00", "end": "10:00", "dayIndex": 0}
+        candidates = self.client.get("/api/v1/recommendations/", shift).json()["candidates"]
+        employee = next(row for row in candidates if row["staff"]["id"] == self.employee.pk)
+        self.assertIn("Within stated availability", employee["reasons"])
+        shift["dayIndex"] = 2  # Wednesday is independently blocked.
+        candidates = self.client.get("/api/v1/recommendations/", shift).json()["candidates"]
+        self.assertNotIn(self.employee.pk, [row["staff"]["id"] for row in candidates])
+
+        trainer = self.person("coach", "Trainer")
+        self.sign_in(trainer)
+        result = self.send("updateMyAvailability", {"availability": windows}, revision=1)
+        self.assertEqual(result.status_code, 200, result.content)
+        colleague = next(p for p in result.json()["state"]["staff"] if p["id"] == self.employee.pk)
+        self.assertNotIn("availability", colleague)
+        self.sign_in(self.employee)
+        self.assertEqual(self.send("updateMyAvailability", {"availability": []}, revision=2).status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertEqual((self.employee.availability, self.employee.unavailable), ([], blocked))
+        trainer.refresh_from_db()
+        self.assertEqual(trainer.availability, windows)
+
+    def test_availability_self_service_rejects_foreign_fields_invalid_hours_and_ineligible_roles(self):
+        name = "updateMyAvailability"
+        self.assertEqual(self.send(name, {"availability": []}).status_code, 401)
+        self.sign_in(self.employee)
+        window = {"dayOfWeek": 1, "start": "9:00 AM", "end": "2:00 PM"}
+        invalid = [
+            {}, {"availability": [], "staffId": self.admin.pk}, {"availability": [], "role": "Manager"},
+            {"availability": [], "unavailable": []}, {"availability": [dict(window, staffId=self.admin.pk)]},
+            {"availability": None}, {"availability": [dict(window, dayOfWeek=7)]},
+            {"availability": [dict(window, start="bad")]}, {"availability": [dict(window, end="9:00 AM")]},
+            {"availability": [dict(window, end="8:00 AM")]}, {"availability": [window] * 101},
+        ]
+        for payload in invalid:
+            with self.subTest(payload=payload):
+                self.assertEqual(self.send(name, payload).status_code, 400)
+        self.assertEqual(self.send("updateStaff", {"id": self.admin.pk, "patch": {"availability": [window]}}).status_code, 403)
+        self.assertEqual(self.send(name, {"availability": []}, view="manager").status_code, 403)
+        self.sign_in(self.admin)
+        self.assertEqual(self.send(name, {"availability": []}, view="employee").status_code, 403)
+        self.employee.active = False
+        self.employee.save(update_fields=["active"])
+        self.sign_in(self.employee)
+        self.assertEqual(self.send(name, {"availability": []}).status_code, 401)
+        self.assertFalse(Activity.objects.exists())
+        self.assertFalse(HubRevision.objects.filter(value__gt=0).exists())
+        self.employee.refresh_from_db()
+        self.admin.refresh_from_db()
+        self.assertEqual(self.employee.availability, [])
+        self.assertEqual(self.admin.availability, [])
+
     def test_audit_and_concurrent_session_revisions(self):
         self.sign_in(self.admin)
         self.assertEqual(self.client.get("/api/v1/hub/").json()["revision"], 0)

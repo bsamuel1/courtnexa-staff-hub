@@ -34,7 +34,7 @@ SQLite stores data in `staffhub.sqlite3`. The seed populates an empty roster, pr
 3. In Sarah's workspace, open **Tasks** and create a facility follow-up. Assign it to Emily and Nina and set the due date to today. Both employees see it in their staff app and receive an assignment notification. When Emily completes the task, Nina also sees it under **Completed**.
 4. To try enrollment, select **Invite Staff** in the manager header, enter the new person's details and role, and create the invitation. Their profile opens immediately. Use **Copy link** and share the enrollment link privately. The invitee sets a password and signs in to the workspace for their role.
 
-In the staff app, the bell at the top right opens task assignment notices and shift changes. **Schedule** shows published shifts, **Tasks** shows assigned work, and **Profile** shows availability, preferred hours and certifications. Staff sign out at the bottom of **Profile**.
+In the staff app, the bell at the top right opens task assignment notices and shift changes. **Schedule** shows published shifts and **Tasks** shows assigned work. From **Profile**, staff can edit their recurring weekly availability, see their preferred hours and certifications, and sign out. Saved availability appears in the manager’s profile view and shift recommendations.
 
 Managers can open a person's profile from a shift or task to update contact details, availability and certifications, or to add a private manager note.
 

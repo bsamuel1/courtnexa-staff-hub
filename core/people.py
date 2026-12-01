@@ -17,7 +17,7 @@ FIELDS = {
     "availability": "availability", "unavailable": "unavailable", "certifications": "certifications",
     "preferredHours": "preferred_hours",
 }
-STAFF_COMMANDS = {"addStaff", "updateStaff", "addManagerNote"}
+STAFF_COMMANDS = {"addStaff", "updateStaff", "addManagerNote", "updateMyAvailability"}
 
 
 def can_edit(actor, member):
@@ -107,6 +107,18 @@ def apply_fields(member, fields):
 def execute(name, payload, actor, week, manager):
     if name not in STAFF_COMMANDS:
         raise KeyError(name)
+    if name == "updateMyAvailability":
+        if not actor.active or actor.role not in ("Staff", "Trainer"):
+            raise PermissionDenied("Weekly availability self-service requires an active staff or trainer account.")
+        if set(payload) != {"availability"}:
+            raise ValidationError("Send only your weekly availability windows.")
+        windows = payload["availability"]
+        validate_windows(windows)
+        if any(set(window) != {"dayOfWeek", "start", "end"} for window in windows):
+            raise ValidationError("Each available window accepts only dayOfWeek, start and end.")
+        actor.availability = windows
+        actor.save(update_fields=["availability"])
+        return actor.pk
     if not manager:
         raise PermissionDenied("Staff management requires a manager.")
     if name == "addStaff":

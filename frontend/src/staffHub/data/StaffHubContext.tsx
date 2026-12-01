@@ -19,6 +19,7 @@ function actions(send: Command) {
   return {
     addStaff: (member: Omit<StaffMember,'id'>) => send('addStaff',{member}),
     updateStaff: (id: string, patch: Partial<StaffMember>) => send('updateStaff',{id,patch}),
+    updateMyAvailability: (availability: StaffMember['availability']) => send('updateMyAvailability',{availability}),
     addManagerNote: (staffId: string,note: string,author: string) => send('addManagerNote',{staffId,note,author}),
     upsertShift: (s: Shift) => send('upsertShift',{s}),
     deleteShift: (id: string) => send('deleteShift',{id}),

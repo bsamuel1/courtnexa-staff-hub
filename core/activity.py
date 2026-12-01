@@ -7,7 +7,7 @@ from .models import Activity
 def log_command(name, payload, result, actor):
     kind = None
     for term, entity in (("scheduleTemplate", "shift"), ("checklist", "checklist"),
-                         ("task", "task"),
+                         ("task", "task"), ("updateMyAvailability", "staff"),
                          ("shift", "shift"), ("staff", "staff"), ("managerNote", "staff")):
         if term.lower() in name.lower():
             kind = entity
@@ -20,6 +20,7 @@ def log_command(name, payload, result, actor):
     verb = re.sub(r"(?<!^)([A-Z])", r" \1", name).lower()
     labels = {
         "addStaff": "invited a staff member", "updateStaff": "updated a staff profile",
+        "updateMyAvailability": "updated their weekly availability",
         "addManagerNote": "added a private manager note", "publishSchedule": "published the schedule",
         "setTaskState": f"set a task to {payload.get('state', '')}",
         "respondAcknowledgement": "responded to a schedule change",

@@ -3,15 +3,16 @@ import { createPortal } from 'react-dom';
 import SignOutButton from './SignOutButton';
 import NotificationsPanel from './staffHub/NotificationsPanel';
 import TasksTab from './staffHub/TasksTab';
+import { AvailabilityFields, blockedLabel, DAY_LABELS } from './staffHub/StaffProfileFields';
 import {
   ArrowLeft, AlertCircle, CalendarDays, MapPin, DoorOpen, CheckCircle2, Users, Clock, Coffee,
   FileText, Zap, ChevronRight, User,
-  ListChecks, Bell, X, Award, Check, Flag,
+  ListChecks, Bell, X, Award, Check, Flag, Pencil,
 } from 'lucide-react';
 import { useStaffHub } from './staffHub/data/StaffHubContext';
 import { WEEK_DAYS, dayAt } from './staffHub/data/calendar';
 import { initials, timeToHour, toDow } from './staffHub/data/helpers';
-import type { Shift, StaffMember } from './staffHub/data/types';
+import type { AvailabilityWindow, Shift, StaffMember } from './staffHub/data/types';
 import { CenterModalShell, CloseBtn, Field, TextArea } from './staffHub/shared/ui';
 
 type Screen = 'my-schedule' | 'shift-details' | 'open-shifts' | 'tasks' | 'profile';
@@ -97,15 +98,14 @@ const EmployeePortalPage: React.FC<{headerActions: HTMLElement | null}> = ({head
               </div>}
               {screen === 'profile' && <ProfileScreen me={me} onBack={() => setScreen('my-schedule')} />}
 
-              <BottomNav screen={screen} setScreen={navigate} notifCount={notifCount} onNotifications={() => setNotificationsOpen(true)} />
+              <BottomNav screen={screen} setScreen={navigate} />
         </section>
         <aside className="hidden self-start rounded-3xl border border-slate-100 bg-white p-6 shadow-sm lg:block">
           <h2 className="font-display text-xl font-black">Your week</h2>
           <p className="mt-1 text-sm text-slate-500">{calendar.weekLabel}</p>
-          <div className="my-4 grid grid-cols-2 gap-3">
-            <button onClick={()=>navigate('tasks')} className="rounded-xl bg-teal-50 p-4 text-left"><strong className="block text-2xl">{myTasks.length}</strong><span className="text-sm">Open tasks</span></button>
-            <button onClick={()=>setNotificationsOpen(true)} className="rounded-xl bg-amber-50 p-4 text-left"><strong className="block text-2xl">{notifCount}</strong><span className="text-sm">Notifications</span></button>
-          </div>
+          <button onClick={() => navigate('tasks')} className="my-4 flex w-full items-center gap-3 rounded-xl bg-teal-50 p-4 text-left hover:bg-teal-100">
+            <strong className="text-2xl tabular-nums">{myTasks.length}</strong><span className="text-sm">Open tasks</span><ChevronRight aria-hidden="true" size={16} className="ml-auto text-teal-700"/>
+          </button>
           {myShifts.map((s) => <button key={s.id} onClick={() => openShiftDetails(s.id)} className="block w-full border-t py-3 text-left hover:text-teal-700">
             <strong className="block text-sm">{calendar.dateLabel(s.dayIndex)} · {s.role}</strong>
             <span className="text-xs text-slate-500">{s.start} – {s.end} · {s.area}</span></button>)}
@@ -398,15 +398,52 @@ const OpenShiftsScreen: React.FC<{
   </div>;
 };
 
-function displayHour(hour: number) {
-  const minutes = Math.round(hour * 60);
-  return new Date(Date.UTC(2000,0,1,0,minutes)).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:'UTC'});
+function EditAvailability({initial, onClose}: {initial: AvailabilityWindow[]; onClose: () => void}) {
+  const {updateMyAvailability, notify} = useStaffHub();
+  const [windows, setWindows] = React.useState(initial);
+  const [error, setError] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    const invalid = windows.find(row => timeToHour(row.end) <= timeToHour(row.start));
+    if (invalid) {
+      setError('Choose an end time after the start time for ' + DAY_LABELS[invalid.dayOfWeek] + '.');
+      return;
+    }
+    setError('');
+    setSaving(true);
+    try {
+      if (await updateMyAvailability(windows)) {
+        onClose();
+        notify('Weekly availability saved.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <CenterModalShell ariaLabel="Edit availability" onClose={onClose} widthClass="max-w-lg">
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h3 className="font-display text-2xl font-black text-charcoal">Edit availability</h3>
+      <CloseBtn onClick={onClose}/>
+    </div>
+    <form onSubmit={save} className="space-y-4">
+      <AvailabilityFields rows={windows} onChange={next => {setError(''); setWindows(next);}}/>
+      {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+        <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button type="submit" disabled={saving} className="rounded-full bg-teal-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-800">Save availability</button>
+      </div>
+    </form>
+  </CenterModalShell>;
 }
 
 const ProfileScreen: React.FC<{ me: StaffMember; onBack: () => void }> = ({ me, onBack }) => {
   const { publishedShifts: shifts } = useStaffHub();
+  const [editing, setEditing] = React.useState(false);
   const scheduledHours = shifts.filter((s) => s.employeeId === me.id).reduce((a, s) => a + s.hours, 0);
-  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar px-5 pt-2 pb-24">
@@ -425,16 +462,23 @@ const ProfileScreen: React.FC<{ me: StaffMember; onBack: () => void }> = ({ me, 
         <div className="text-xs text-[#0D9488] font-bold mt-2">{scheduledHours}h scheduled this week</div>
       </div>
 
-      <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#0D9488] mb-2">AVAILABILITY</div>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#0D9488]">Availability</h3>
+        <button type="button" onClick={() => setEditing(true)} aria-haspopup="dialog" className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-white px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">
+          <Pencil aria-hidden="true" size={13}/> Edit availability
+        </button>
+      </div>
+      {editing && <EditAvailability initial={me.availability} onClose={() => setEditing(false)}/>}
       <dl className="mb-5 divide-y rounded-2xl border bg-white px-3">
-        {dayLabels.map((day,index) => {
+        {WEEK_DAYS.map((_, index) => {
           const dow = toDow(index);
+          const day = DAY_LABELS[dow];
           const windows = me.availability.filter(a => a.dayOfWeek === dow);
           const blocked = me.unavailable.filter(a => a.dayOfWeek === dow);
           return <div key={day} className="flex items-start justify-between gap-2 py-2 text-xs">
             <dt className="font-bold">{day}</dt><dd className="text-right">
               {windows.length ? windows.map(w => w.start + ' – ' + w.end).join(', ') : 'No hours on file'}
-              {blocked.map((w,index) => <div key={index} className="mt-1 text-amber-700">{['Unavailable', w.beforeHour != null && ('before ' + displayHour(w.beforeHour)), w.afterHour != null && ('after ' + displayHour(w.afterHour))].filter(Boolean).join(' ')}{w.reason && (' · ' + w.reason)}</div>)}
+              {blocked.map((w,index) => <div key={index} className="mt-1 text-amber-700">Unavailable · {blockedLabel(w)}{w.reason && (' · ' + w.reason)}</div>)}
             </dd>
           </div>;
         })}
@@ -512,22 +556,20 @@ const OpenShiftCard: React.FC<{ shift: Shift; eligible: boolean; onClaim: () => 
   );
 };
 
-const BottomNav: React.FC<{ screen: Screen; setScreen: (s: Screen) => void; notifCount: number; onNotifications: () => void }> = ({ screen, setScreen, notifCount, onNotifications }) => {
-  const items: Array<{ key: Screen | 'notifications'; icon: React.ReactNode; label: string; badge?: number }> = [
+const BottomNav: React.FC<{ screen: Screen; setScreen: (s: Screen) => void }> = ({ screen, setScreen }) => {
+  const items: Array<{ key: Screen; icon: React.ReactNode; label: string }> = [
     { key: 'my-schedule', icon: <CalendarDays className="w-5 h-5" />, label: 'Schedule' },
-    { key: 'notifications', icon: <Bell className="w-5 h-5" />, label: 'Notifications', badge: notifCount },
     { key: 'tasks', icon: <ListChecks className="w-5 h-5" />, label: 'Tasks' },
     { key: 'profile', icon: <User className="w-5 h-5" />, label: 'Profile' },
   ];
   const activeScreen: Screen = screen === 'shift-details' || screen === 'open-shifts' ? 'my-schedule' : screen;
   return (
-    <nav aria-label="Staff app navigation" className="absolute bottom-0 left-0 right-0 h-[72px] bg-white/90 backdrop-blur-xl border-t border-slate-100 grid grid-cols-4">
-      {items.map((it, idx) => {
+    <nav aria-label="Staff app navigation" className="absolute bottom-0 left-0 right-0 h-[72px] bg-white/90 backdrop-blur-xl border-t border-slate-100 grid grid-cols-3">
+      {items.map(it => {
         const active = it.key === activeScreen;
         return (
-          <button key={`${it.key}-${idx}`} aria-label={it.label} title={it.badge ? it.badge + " pending or unread" : undefined} aria-current={active ? "page" : undefined} onClick={() => it.key === "notifications" ? onNotifications() : setScreen(it.key)} className="flex flex-col items-center justify-center gap-1 relative">
+          <button key={it.key} aria-label={it.label} aria-current={active ? "page" : undefined} onClick={() => setScreen(it.key)} className="flex flex-col items-center justify-center gap-1 relative">
             {active && <div className="absolute top-0 h-0.5 w-6 rounded-full bg-[#0D9488]" />}
-            {it.badge ? <span aria-hidden="true" className="absolute top-1 right-1/2 translate-x-3 w-2 h-2 rounded-full bg-red-500" /> : null}
             <div className={active ? 'text-[#0D9488]' : 'text-slate-400'}>{it.icon}</div>
             <div className={`text-[10px] font-bold ${active ? 'text-[#0D9488]' : 'text-slate-400'}`}>{it.label}</div>
           </button>

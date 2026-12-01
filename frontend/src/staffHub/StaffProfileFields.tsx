@@ -90,8 +90,10 @@ export function AvailabilityFields({ rows, onChange }: { rows: AvailabilityWindo
       const edit = (patch: Partial<AvailabilityWindow>) => onChange(change(rows, index, patch));
       return <div className={cardStyle} key={index}>
         <RowHeader label={'Availability window ' + (index + 1)} remove={() => onChange(rows.filter((_, i) => i !== index))} />
-        <div className="grid grid-cols-3 gap-2">
-          <DayField day={row.dayOfWeek} onChange={dayOfWeek => edit({dayOfWeek})} />
+        <div className="grid grid-cols-2 gap-2 max-[359px]:[&_input]:px-1 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-1">
+            <DayField day={row.dayOfWeek} onChange={dayOfWeek => edit({dayOfWeek})} />
+          </div>
           <label className={labelStyle}>Start time<input className={inputStyle} type="time" required value={h24(row.start)} onChange={e => edit({start: storedTime(e.target.value)})} /></label>
           <label className={labelStyle}>End time<input className={inputStyle} type="time" required value={h24(row.end)} onChange={e => edit({end: storedTime(e.target.value)})} /></label>
         </div>

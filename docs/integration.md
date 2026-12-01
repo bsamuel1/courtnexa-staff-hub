@@ -52,6 +52,7 @@ Use the revision from the current snapshot. The command, audit entry and revisio
 | Workflow | Commands |
 | --- | --- |
 | Directory | `addStaff`, `updateStaff`, `addManagerNote` |
+| Staff profile | `updateMyAvailability` replaces the signed-in staff member’s recurring weekly availability |
 | Draft scheduling (manager) | `upsertShift`, `deleteShift`, `moveShiftToCell`, `swapShiftEmployees`, `duplicateShift`, `bulkUpdateShifts`, `bulkDeleteShifts`, `copyShiftsToDay`, `copyDepartmentToDepartment` |
 | Publication and reuse (manager) | `saveScheduleTemplate`, `applyScheduleTemplate`, `publishSchedule`, `unpublishSchedule` |
 | Open shifts and confirmations | `assignStaffToOpenShift` for manager assignment or employee self-claim, `respondAcknowledgement` for the assigned person's decision |
@@ -59,6 +60,8 @@ Use the revision from the current snapshot. The command, audit entry and revisio
 | Checklists | `addChecklistTemplate`, `updateChecklistTemplate`, `deleteChecklistTemplate`, `attachChecklistToShift`, `removeChecklistFromShift`, `toggleChecklistItem`, `flagChecklistIssue`, `createTaskFromChecklistIssue` |
 
 The staff app can fetch `GET /api/v1/hub/?view=employee` and submit commands with the returned revision and its own session. This projection includes the employee's published assignments and checklists, published open shifts, acknowledgements, assigned tasks and task notifications. To confirm a schedule change, send `respondAcknowledgement` with `{"id": "<acknowledgement ID>", "next": "Acknowledged"}`. Use `"Cannot work"` to release the published assignment for coverage. Domain command handlers validate the payload and enforce ownership. The cross-role workflow tests exercise staff actions over HTTP. [Workflow tests](../operations/test_integration.py)
+
+From **Profile**, staff can submit `updateMyAvailability` with a payload such as `{"availability":[{"dayOfWeek":1,"start":"9:00 AM","end":"1:00 PM"}]}`. Sunday is 0 and Saturday is 6. Times are local to the club. The array contains all weekly windows, including multiple windows per day. An empty array clears the recorded hours. Django resolves the employee from the session. Manager profiles and shift recommendations read the same availability field. Explicit blocked hours are managed separately and take precedence in scheduling.
 
 ## Task assignments and completion
 
