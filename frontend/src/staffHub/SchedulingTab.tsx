@@ -2,11 +2,12 @@ import React from 'react';
 import { request } from '../api';
 import {
   Plus, Search, ChevronLeft, ChevronRight, CalendarDays, X, Copy, AlertTriangle, Save,
-  ChevronDown, ChevronUp, FileText, Repeat2, Check, GripVertical, CheckSquare,
+  FileText, Repeat2, Check, CheckSquare,
   Square, Trash2, Sparkles, ListChecks, LayoutTemplate, UserPlus, Users, Flag,
 } from 'lucide-react';
 import { useStaffHub } from './data/StaffHubContext';
-import type { Department, Shift, ShiftStatus } from './data/types';
+import type { Department, Shift, StaffMember } from './data/types';
+import StaffScheduleGrid from './StaffScheduleGrid';
 import {
   dayAt, AREAS_BY_DEPT, CLUB_LOCATION, DEPARTMENTS, ROLES_BY_DEPT, WEEK_DAYS,
 } from './data/calendar';
@@ -17,6 +18,7 @@ import {
 
 type ViewMode = 'Week' | 'Day';
 type Filter = 'All staff' | 'Working' | 'Coverage gaps' | 'Conflicts';
+const WEEK_COLUMNS = WEEK_DAYS.map((_, day) => day);
 
 const SchedulingTab: React.FC<{
   onOpenStaff: (id: string) => void;
@@ -27,7 +29,7 @@ const SchedulingTab: React.FC<{
   const { dateLabel } = calendar;
   const {
     week, setWeek, notify, shifts, staff, scheduleStatus,
-    upsertShift, deleteShift, moveShiftToCell, swapShiftEmployees, duplicateShift,
+    upsertShift, deleteShift, swapShiftEmployees, duplicateShift,
     bulkUpdateShifts, bulkDeleteShifts, copyShiftsToDay, copyDepartmentToDepartment,
     getPublishDiff, publishSchedule, saveScheduleTemplate, applyScheduleTemplate,
     assignStaffToOpenShift,
@@ -43,13 +45,14 @@ const SchedulingTab: React.FC<{
   }
   const [query, setQuery] = React.useState('');
   const [filter, setFilter] = React.useState<Filter>('All staff');
-  const [addOpen, setAddOpen] = React.useState<{ dayIndex: number; department?: Department; employeeId?: string; editing?: Shift } | null>(null);
+  const [addOpen, setAddOpen] = React.useState<{ dayIndex: number; employeeId?: string; editing?: Shift } | null>(null);
   const [templatesOpen, setTemplatesOpen] = React.useState(false);
   const [selectMode, setSelectMode] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [copyModal, setCopyModal] = React.useState<'day' | 'department' | 'selected' | null>(null);
   const [publishReviewOpen, setPublishReviewOpen] = React.useState(false);
-  const [sidebarOpen, setSidebarOpen] = React.useState(() => window.innerWidth > 1100);
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const [draggedStaffId, setDraggedStaffId] = React.useState<string | null>(null);
 
   const totals = React.useMemo(() => {
     const scheduled = shifts.filter((s) => s.employeeId).reduce((a, s) => a + s.hours, 0);
@@ -64,40 +67,60 @@ const SchedulingTab: React.FC<{
 
   const unscheduledStaff = staff.filter((s) => s.active && !shifts.some((sh) => sh.employeeId === s.id));
 
-  const filteredShifts = React.useMemo(() => {
-    let list = shifts;
-    if (query) {
-      const q = query.toLowerCase();
-      list = list.filter((s) => {
-        const emp = staff.find((e) => e.id === s.employeeId);
-        return (
-          (emp?.name.toLowerCase().includes(q) ?? false) ||
-          s.role.toLowerCase().includes(q) ||
-          s.department.toLowerCase().includes(q) ||
-          s.area.toLowerCase().includes(q)
-        );
-      });
+  const rosterRows = React.useMemo(() => {
+    const search = query.trim().toLowerCase();
+    const matches = (value: string) => value.toLowerCase().includes(search);
+    const visibleShifts = shifts
+      .filter(s => view === 'Week' || s.dayIndex === dayIndex)
+      .filter(s => filter !== 'Conflicts' || s.status === 'Conflict')
+      .sort((a, b) => a.dayIndex - b.dayIndex || timeToHour(a.start) - timeToHour(b.start) || a.id.localeCompare(b.id));
+    const byStaff = new Map<string | null, Shift[]>();
+    for (const shift of visibleShifts) {
+      const row = byStaff.get(shift.employeeId);
+      if (row) row.push(shift);
+      else byStaff.set(shift.employeeId, [shift]);
     }
-    if (filter === 'Working') list = list.filter((s) => s.employeeId);
-    if (filter === 'Coverage gaps') list = list.filter((s) => !s.employeeId);
-    if (filter === 'Conflicts') list = list.filter((s) => s.status === 'Conflict');
-    return list;
-  }, [shifts, staff, query, filter]);
+
+    const matchesShift = (s: Shift) => [s.role, s.department, s.area].some(matches);
+    const rows: { member: StaffMember | null; shifts: Shift[] }[] = [];
+    if (filter !== 'Coverage gaps') {
+      for (const member of staff) {
+        const assigned = byStaff.get(member.id) ?? [];
+        const matchesStaff = [member.name, member.jobTitle, member.department, member.role].some(matches);
+        const shown = matchesStaff ? assigned : assigned.filter(matchesShift);
+        if (shown.length || (filter === 'All staff' && member.active && matchesStaff)) {
+          rows.push({ member, shifts: shown });
+        }
+      }
+    }
+    if (filter === 'All staff' || filter === 'Coverage gaps') {
+      const open = byStaff.get(null) ?? [];
+      const matchesOpen = matches('Open shifts') || matches('Unassigned');
+      const shown = matchesOpen ? open : open.filter(matchesShift);
+      if (shown.length || (filter === 'All staff' && matchesOpen)) rows.push({ member: null, shifts: shown });
+    }
+    return rows;
+  }, [shifts, staff, query, filter, view, dayIndex]);
 
   const detailShift = shifts.find((s) => s.id === detailShiftId) ?? null;
 
   const toggleSelect = (id: string) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const instantAssign = (staffId: string, department: Department, di: number) => {
+  const instantAssign = async (staffId: string, di: number, openShiftId?: string) => {
     const member = staff.find((s) => s.id === staffId);
-    if (!member) return;
+    if (!member?.active) return;
+    if (openShiftId) {
+      if (await assignStaffToOpenShift(openShiftId, staffId)) setDetailShiftId(openShiftId);
+      return;
+    }
+    const department = member.department;
     const id = nextId('sh');
-    upsertShift({
-      id, employeeId: staffId, department, role: ROLES_BY_DEPT[department][0], dayIndex: di,
+    const saved = await upsertShift({
+      id, employeeId: staffId, department, role: member.jobTitle || ROLES_BY_DEPT[department][0], dayIndex: di,
       start: '9:00 AM', end: '5:00 PM', hours: 8, cost: 8 * 22, location: CLUB_LOCATION,
       area: AREAS_BY_DEPT[department][0], break: '30 min', status: 'Scheduled',
     });
-    setDetailShiftId(id);
+    if (saved) setDetailShiftId(id);
   };
 
   return (
@@ -123,8 +146,8 @@ const SchedulingTab: React.FC<{
 
       {/* Status bar */}
       <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5 mb-4">
-        <div className="grid grid-cols-6 gap-4 items-center">
-          <div className="col-span-2 flex items-start gap-3">
+        <div className="grid grid-cols-2 items-center gap-4 sm:grid-cols-3 xl:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
+          <div className="col-span-2 flex items-start gap-3 sm:col-span-1">
             <div className="w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
               <div className="w-2 h-2 rounded-full bg-amber-500" />
             </div>
@@ -141,11 +164,11 @@ const SchedulingTab: React.FC<{
           <StatCell label="SCHEDULED" value={`${totals.scheduled}h`} sub={`${totals.staff} staff`} />
           <StatCell label="EST. LABOR" value={`$${totals.labor.toLocaleString()}`} sub="Assigned shifts" />
           <StatCell label="COVERAGE" value={`${totals.gaps} gaps`} tone={totals.gaps ? 'amber' : 'ok'} sub={totals.gaps ? 'Needs attention' : 'All covered'} />
-          <div className="flex items-center justify-end">
+          <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 xl:col-span-1">
             <StatCell inline label="CONFLICTS" value={`${totals.conflicts}`} tone={totals.conflicts ? 'red' : 'ok'} sub={totals.conflicts ? 'Blocks publish' : 'On track'} />
             <button
               onClick={() => setPublishReviewOpen(true)}
-              className="ml-4 inline-flex shrink-0 items-center gap-2 h-11 px-5 whitespace-nowrap rounded-full bg-charcoal text-white font-bold text-sm hover:opacity-95"
+              className="inline-flex shrink-0 items-center gap-2 h-11 px-5 whitespace-nowrap rounded-full bg-charcoal text-white font-bold text-sm hover:opacity-95"
             >
               {scheduleStatus === 'Draft' ? 'Review and publish' : pendingDiffCount > 0 ? 'Review changes' : 'View published'}
             </button>
@@ -160,7 +183,8 @@ const SchedulingTab: React.FC<{
             {(['Week', 'Day'] as const).map((v) => (
               <button
                 key={v}
-                onClick={() => setView(v)}
+                onClick={() => {setView(v); setSelectedIds([]);}}
+                aria-pressed={view === v}
                 className={`h-9 px-6 rounded-full text-sm font-bold transition-all ${
                   view === v ? 'bg-white text-charcoal shadow-sm' : 'text-slate-500 hover:text-charcoal'
                 }`}
@@ -169,11 +193,11 @@ const SchedulingTab: React.FC<{
               </button>
             ))}
           </div>
-          <div className="inline-flex items-center gap-2">
+          <div className="inline-flex flex-wrap items-center gap-2">
             <IconBtn title="Previous" onClick={() => navigate(-1)}>
               <ChevronLeft className="w-4 h-4" />
             </IconBtn>
-            <button onClick={() => {setWeek(calendar.currentWeek); setDayIndex(calendar.todayDow);}} className="h-10 px-4 rounded-full bg-white border border-slate-200 text-sm font-bold text-charcoal hover:bg-slate-50">
+            <button onClick={() => {setWeek(calendar.currentWeek); setDayIndex(calendar.todayDow); setSelectedIds([]);}} className="h-10 px-4 rounded-full bg-white border border-slate-200 text-sm font-bold text-charcoal hover:bg-slate-50">
               Today
             </button>
             <IconBtn title="Next" onClick={() => navigate(1)}>
@@ -220,17 +244,18 @@ const SchedulingTab: React.FC<{
           </div>
         </div>
 
-        <div className="mt-3 flex items-center gap-3">
-          <div className="relative flex-1">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[min(100%,16rem)] flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search staff, role, department, or area"
               placeholder="Search staff, role, department, or area"
               className="w-full h-11 pl-11 pr-4 rounded-full bg-slate-50 border border-slate-100 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30"
             />
           </div>
-          <div className="inline-flex items-center gap-2">
+          <div className="inline-flex flex-wrap items-center gap-2">
             <FilterChip active={filter === 'All staff'} onClick={() => setFilter('All staff')}>All staff</FilterChip>
             <FilterChip active={filter === 'Working'} onClick={() => setFilter('Working')}>Working</FilterChip>
             <FilterChip active={filter === 'Coverage gaps'} onClick={() => setFilter('Coverage gaps')} tone="amber">
@@ -242,28 +267,22 @@ const SchedulingTab: React.FC<{
       </div>
 
       {/* Grid + sidebar */}
-      <div className="flex items-start gap-4">
-        <div className="flex-1 min-w-0">
-          {view === 'Week' ? (
-            <WeekGrid
-              shifts={filteredShifts}
-              onOpenShift={(s) => setDetailShiftId(s.id)}
-              onAdd={(dept, di) => setAddOpen({ dayIndex: di, department: dept })}
-              onMoveShift={moveShiftToCell}
-              onSwapShifts={swapShiftEmployees}
-              onDropStaff={instantAssign}
-              selectMode={selectMode}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-            />
-          ) : (
-            <DayView
-              dayIndex={dayIndex}
-              shifts={filteredShifts.filter((s) => s.dayIndex === dayIndex)}
-              onOpenShift={(s) => setDetailShiftId(s.id)}
-              onAdd={(dept) => setAddOpen({ dayIndex, department: dept })}
-            />
-          )}
+      <div className="flex flex-col-reverse items-start gap-4 xl:flex-row">
+        <div className="w-full min-w-0 xl:flex-1">
+          <StaffScheduleGrid
+            rows={rosterRows}
+            days={view === 'Week' ? WEEK_COLUMNS : [dayIndex]}
+            onOpenStaff={onOpenStaff}
+            onOpenShift={s => setDetailShiftId(s.id)}
+            onAdd={(member, day) => setAddOpen({ dayIndex: day, employeeId: member?.id ?? '' })}
+            onMove={(id, employeeId, day) => bulkUpdateShifts([id], { employeeId, dayIndex: day })}
+            onSwap={swapShiftEmployees}
+            draggedStaffId={draggedStaffId}
+            onDropStaff={instantAssign}
+            selectMode={selectMode}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+          />
         </div>
 
         {sidebarOpen && (
@@ -271,6 +290,7 @@ const SchedulingTab: React.FC<{
             staffList={unscheduledStaff}
             onOpenStaff={onOpenStaff}
             onAssign={(staffId) => setAddOpen({ dayIndex, employeeId: staffId })}
+            onDragStaff={setDraggedStaffId}
           />
         )}
       </div>
@@ -289,7 +309,6 @@ const SchedulingTab: React.FC<{
         <AddShiftModal
           defaultDayIndex={addOpen.dayIndex}
           editing={addOpen.editing}
-          defaultDepartment={addOpen.department}
           defaultEmployeeId={addOpen.employeeId}
           onClose={() => setAddOpen(null)}
           onSave={async (s) => {
@@ -343,145 +362,6 @@ const SchedulingTab: React.FC<{
 };
 
 // ============================================================
-//  Week grid — rows grouped by department
-// ============================================================
-
-const DEPT_TONES: Record<Department, string> = {
-  'Member Services': 'from-[#2DD4BF]/10 to-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/25',
-  'Racquet Sports': 'from-sky-100 to-sky-50 text-sky-700 border-sky-200',
-  'Facility Operations': 'from-violet-100 to-violet-50 text-violet-700 border-violet-200',
-};
-
-const WeekGrid: React.FC<{
-  shifts: Shift[];
-  onOpenShift: (s: Shift) => void;
-  onAdd: (dept: Department, dayIndex: number) => void;
-  onMoveShift: (shiftId: string, department: Department, targetDayIndex: number) => void;
-  onSwapShifts: (sourceId: string, targetId: string) => void;
-  onDropStaff: (staffId: string, department: Department, dayIndex: number) => void;
-  selectMode: boolean;
-  selectedIds: string[];
-  onToggleSelect: (id: string) => void;
-}> = ({ shifts, onOpenShift, onAdd, onMoveShift, onSwapShifts, onDropStaff, selectMode, selectedIds, onToggleSelect }) => {
-  const { calendar } = useStaffHub();
-  const { numbers } = calendar;
-  const [collapsed, setCollapsed] = React.useState<Record<Department, boolean>>({
-    'Member Services': false,
-    'Racquet Sports': false,
-    'Facility Operations': false,
-  });
-  const [dragOverCell, setDragOverCell] = React.useState<string | null>(null);
-  const [draggingId, setDraggingId] = React.useState<string | null>(null);
-
-  const handleCellDrop = (e: React.DragEvent, dept: Department, di: number) => {
-    e.preventDefault();
-    const shiftId = e.dataTransfer.getData('text/shift-id');
-    const staffId = e.dataTransfer.getData('text/staff-id');
-    const targetShiftId = (e.target as HTMLElement).closest('[data-shift-id]')?.getAttribute('data-shift-id');
-    setDragOverCell(null);
-    setDraggingId(null);
-    if (staffId) {
-      onDropStaff(staffId, dept, di);
-      return;
-    }
-    if (!shiftId) return;
-    if (targetShiftId && targetShiftId !== shiftId) {
-      onSwapShifts(shiftId, targetShiftId);
-    } else {
-      onMoveShift(shiftId, dept, di);
-    }
-  };
-
-  return (
-    <div className="rounded-3xl bg-white border border-slate-100 shadow-sm overflow-x-auto">
-      <div className="min-w-[875px] grid grid-cols-[155px_repeat(7,minmax(0,1fr))] border-b border-slate-100 bg-slate-50/60">
-        <div className="px-5 py-4">
-          <div className="text-[11px] font-black tracking-widest text-slate-500">TEAM AND COVERAGE</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Drag shifts between days · drop on a shift to swap</div>
-        </div>
-        {WEEK_DAYS.map((d, i) => {
-          const isToday = i === calendar.now.dayIndex;
-          return (
-            <div key={d} className={`relative px-3 py-4 text-center border-l border-slate-100 ${isToday ? 'bg-[#0D9488]/5' : ''}`}>
-              {isToday && (
-                <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] font-black tracking-widest text-[#0D9488] bg-white px-2 py-0.5 rounded-full border border-[#0D9488]/20">
-                  TODAY
-                </div>
-              )}
-              <div className="text-[11px] font-black tracking-widest text-slate-500 mt-1">{d}</div>
-              <div className="font-display font-black text-2xl text-charcoal tabular-nums">{numbers[i]}</div>
-            </div>
-          );
-        })}
-      </div>
-
-      {DEPARTMENTS.map((dept) => {
-        const rows = shifts.filter((s) => s.department === dept);
-        const staffCount = new Set(rows.filter((r) => r.employeeId).map((r) => r.employeeId)).size;
-        const hours = rows.reduce((a, r) => a + r.hours, 0);
-        const isCollapsed = collapsed[dept];
-        return (
-          <div key={dept} className="border-b border-slate-100 last:border-b-0">
-            <div className="min-w-[875px] grid grid-cols-[155px_repeat(7,minmax(0,1fr))]">
-              <button onClick={() => setCollapsed((c) => ({ ...c, [dept]: !c[dept] }))} className="text-left px-5 py-4 flex items-start gap-2 hover:bg-slate-50/60">
-                {isCollapsed ? <ChevronDown className="w-4 h-4 text-slate-400 mt-1" /> : <ChevronUp className="w-4 h-4 text-slate-400 mt-1" />}
-                <div>
-                  <div className="font-bold text-sm text-charcoal">{dept}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">{staffCount} staff · {hours}h scheduled</div>
-                </div>
-              </button>
-              {!isCollapsed && WEEK_DAYS.map((_, di) => {
-                const cellShifts = rows.filter((r) => r.dayIndex === di);
-                const isToday = di === calendar.now.dayIndex;
-                const cellKey = `${dept}-${di}`;
-                const isOver = dragOverCell === cellKey;
-                return (
-                  <div
-                    key={di}
-                    onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDragOverCell(cellKey); }}
-                    onDragLeave={() => setDragOverCell((c) => (c === cellKey ? null : c))}
-                    onDrop={(e) => handleCellDrop(e, dept, di)}
-                    className={`border-l border-slate-100 p-2 min-h-[132px] flex flex-col gap-2 transition-colors ${
-                      isOver ? 'bg-[#0D9488]/10 ring-2 ring-inset ring-[#0D9488]/40' : isToday ? 'bg-[#0D9488]/[0.03]' : ''
-                    }`}
-                  >
-                    {cellShifts.map((sh) => (
-                      <ShiftCard
-                        key={sh.id}
-                        shift={sh}
-                        dragging={draggingId === sh.id}
-                        selectMode={selectMode}
-                        selected={selectedIds.includes(sh.id)}
-                        onOpen={() => (selectMode ? onToggleSelect(sh.id) : onOpenShift(sh))}
-                        onDragStart={(e) => { e.dataTransfer.setData('text/shift-id', sh.id); e.dataTransfer.effectAllowed = 'move'; setDraggingId(sh.id); }}
-                        onDragEnd={() => { setDraggingId(null); setDragOverCell(null); }}
-                      />
-                    ))}
-                    <button onClick={() => onAdd(dept, di)} className="mt-auto w-full h-8 rounded-lg border border-dashed border-slate-200 text-slate-300 hover:border-[#0D9488]/40 hover:text-[#0D9488] flex items-center justify-center">
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-              {isCollapsed && <div className="col-span-7 border-l border-slate-100" />}
-            </div>
-          </div>
-        );
-      })}
-
-      <div className="flex items-center gap-5 px-5 py-3 bg-slate-50/60 border-t border-slate-100 text-[11px]">
-        <LegendDot color="bg-[#0D9488]" label="Scheduled" />
-        <LegendDot color="bg-amber-400" label="Open shift" />
-        <LegendDot color="bg-red-500" label="Conflict" />
-        <div className="ml-auto inline-flex items-center gap-1.5 text-slate-400">
-          <GripVertical className="w-3 h-3" /> Drag any shift to reschedule · drag a staff card from the sidebar to assign
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ============================================================
 //  Unscheduled staff sidebar
 // ============================================================
 
@@ -489,27 +369,29 @@ const UnscheduledSidebar: React.FC<{
   staffList: ReturnType<typeof useStaffHub>['staff'];
   onOpenStaff: (id: string) => void;
   onAssign: (staffId: string) => void;
-}> = ({ staffList, onOpenStaff, onAssign }) => (
-  <div className="w-64 flex-shrink-0 rounded-3xl bg-white border border-slate-100 shadow-sm p-4 sticky top-4">
+  onDragStaff: (staffId: string | null) => void;
+}> = ({ staffList, onOpenStaff, onAssign, onDragStaff }) => (
+  <div className="w-full flex-shrink-0 rounded-3xl bg-white border border-slate-100 shadow-sm p-4 xl:sticky xl:top-4 xl:w-64">
     <div className="text-[11px] font-black tracking-widest text-slate-500 mb-1">UNSCHEDULED THIS WEEK</div>
-    <div className="text-[11px] text-slate-400 mb-3">Drag onto a cell, or tap to add a shift</div>
+    <div className="text-[11px] text-slate-500 mb-3">Drag to a date in the staff member’s row or onto an open shift.</div>
     <div className="space-y-2">
       {staffList.length === 0 && <div className="text-xs text-slate-400 py-4 text-center">Everyone active has at least one shift.</div>}
       {staffList.map((s) => (
         <div
           key={s.id}
           draggable
-          onDragStart={(e) => { e.dataTransfer.setData('text/staff-id', s.id); e.dataTransfer.effectAllowed = 'move'; }}
+          onDragStart={(e) => { e.dataTransfer.setData('text/staff-id', s.id); e.dataTransfer.effectAllowed = 'move'; onDragStaff(s.id); }}
+          onDragEnd={() => onDragStaff(null)}
           className="rounded-2xl border border-slate-100 bg-slate-50/60 p-2.5 flex items-center gap-2.5 cursor-grab active:cursor-grabbing hover:border-[#0D9488]/30"
         >
-          <button onClick={() => onOpenStaff(s.id)}>
+          <button aria-label={'Open profile for ' + s.name} onClick={() => onOpenStaff(s.id)}>
             <Avatar name={s.name} tone={s.avatarTone} size="sm" />
           </button>
           <div className="flex-1 min-w-0">
             <button onClick={() => onOpenStaff(s.id)} className="text-xs font-bold text-charcoal truncate block hover:text-[#0D9488]">{s.name}</button>
             <div className="text-[10px] text-slate-500 truncate">{s.jobTitle}</div>
           </div>
-          <button onClick={() => onAssign(s.id)} className="w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center hover:bg-[#0D9488]/10 flex-shrink-0">
+          <button aria-label={'Add shift for ' + s.name} onClick={() => onAssign(s.id)} className="w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center hover:bg-[#0D9488]/10 flex-shrink-0">
             <UserPlus className="w-3.5 h-3.5 text-[#0D9488]" />
           </button>
         </div>
@@ -564,164 +446,23 @@ const BulkActionBar: React.FC<{
 };
 
 // ============================================================
-//  Day view — 7Shifts-style list per department
-// ============================================================
-
-const DayView: React.FC<{
-  dayIndex: number;
-  shifts: Shift[];
-  onOpenShift: (s: Shift) => void;
-  onAdd: (dept: Department) => void;
-}> = ({ dayIndex, shifts, onOpenShift, onAdd }) => {
-  const { calendar } = useStaffHub();
-  const { dateLabel } = calendar;
-  const { staff } = useStaffHub();
-  return (
-    <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-6">
-      <div className="flex items-start justify-between mb-5">
-        <div>
-          <div className="text-[11px] font-black tracking-widest text-[#0D9488] mb-0.5">{WEEK_DAYS[dayIndex]}</div>
-          <div className="font-display font-black text-3xl tracking-tight text-charcoal">{dateLabel(dayIndex)}</div>
-        </div>
-        <button onClick={() => onAdd('Member Services')} className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white font-bold text-sm shadow-sm">
-          <Plus className="w-4 h-4" /> Add shift
-        </button>
-      </div>
-
-      {DEPARTMENTS.map((dept) => {
-        const rows = shifts.filter((s) => s.department === dept);
-        return (
-          <div key={dept} className="rounded-2xl border border-slate-100 mb-4 last:mb-0 overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3 bg-slate-50/70 border-b border-slate-100">
-              <div>
-                <div className="font-bold text-sm text-charcoal">{dept}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">{rows.length} shifts</div>
-              </div>
-              <button aria-label={"Add shift to " + dept} onClick={() => onAdd(dept)} className="w-8 h-8 rounded-full hover:bg-slate-200/60 flex items-center justify-center">
-                <Plus className="w-4 h-4 text-slate-500" />
-              </button>
-            </div>
-            {rows.length === 0 && (
-              <button onClick={() => onAdd(dept)} className="w-full py-6 text-sm text-slate-400 hover:text-[#0D9488] flex items-center justify-center gap-2">
-                <Plus className="w-4 h-4" /> Add shift to {dept}
-              </button>
-            )}
-            {rows.map((sh) => {
-              const emp = staff.find((e) => e.id === sh.employeeId);
-              return (
-                <button key={sh.id} onClick={() => onOpenShift(sh)} className="w-full grid grid-cols-[auto_1.4fr_1fr_1.4fr_1fr_1fr_auto] items-center gap-4 px-5 py-4 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/60 text-left">
-                  <Avatar name={emp?.name ?? '?'} tone={emp?.avatarTone} />
-                  <div>
-                    <div className="font-bold text-sm text-charcoal">{emp?.name || 'Unassigned'}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{sh.role}</div>
-                  </div>
-                  <MetaCol label="TIME" value={`${sh.start} – ${sh.end}`} />
-                  <MetaCol label="LOCATION / AREA" value={sh.location} sub={sh.area} />
-                  <MetaCol label="BREAK" value={sh.break} />
-                  <MetaCol label="HOURS / COST" value={`${sh.hours}h / $${sh.cost}`} />
-                  <StatusChip status={sh.status} />
-                </button>
-              );
-            })}
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
-// ============================================================
-//  Shift card
-// ============================================================
-
-const ShiftCard: React.FC<{
-  shift: Shift;
-  onOpen: () => void;
-  dragging?: boolean;
-  selectMode?: boolean;
-  selected?: boolean;
-  onDragStart?: (e: React.DragEvent) => void;
-  onDragEnd?: (e: React.DragEvent) => void;
-}> = ({ shift, onOpen, dragging, selectMode, selected, onDragStart, onDragEnd }) => {
-  const { staff, checklistInstances } = useStaffHub();
-  const emp = staff.find((e) => e.id === shift.employeeId);
-  const isConflict = shift.status === 'Conflict';
-  const isOpen = !shift.employeeId;
-  const checklist = checklistInstances.find((c) => c.id === shift.checklistInstanceId);
-
-  const shell = isConflict
-    ? 'bg-red-50/60 border-red-300 ring-1 ring-red-300'
-    : isOpen
-    ? 'bg-amber-50/70 border-amber-300 border-dashed'
-    : `bg-gradient-to-br ${DEPT_TONES[shift.department]}`;
-
-  return (
-    <div
-      role="button" tabIndex={0} onKeyDown={(e) => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();onOpen();}}}
-      data-shift-id={shift.id}
-      draggable={!selectMode}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onClick={onOpen}
-      className={`group relative w-full text-left rounded-xl border px-2.5 py-2 text-[11px] cursor-pointer hover:shadow-sm transition ${shell} ${dragging ? 'opacity-40' : ''} ${selected ? 'ring-2 ring-[#0D9488] ring-offset-1' : ''}`}
-    >
-      {selectMode && (
-        <span className={`absolute -top-1.5 -left-1.5 w-4 h-4 rounded flex items-center justify-center ${selected ? 'bg-[#0D9488]' : 'bg-white border border-slate-300'}`}>
-          {selected && <Check className="w-3 h-3 text-white" />}
-        </span>
-      )}
-      {isConflict && (
-        <span className="absolute -top-1.5 right-2 text-[9px] font-black tracking-widest bg-red-50 text-red-600 border border-red-200 px-1.5 py-0.5 rounded-full">
-          Conflict
-        </span>
-      )}
-      {shift.recurring && (
-        <span className="absolute -top-1.5 right-2 text-[9px] font-black tracking-widest bg-white text-slate-500 border border-slate-200 px-1 py-0.5 rounded-full" title="Repeats weekly">
-          <Repeat2 className="w-2.5 h-2.5" />
-        </span>
-      )}
-      {!selectMode && (
-        <div className="flex items-center gap-1 text-slate-400 opacity-0 group-hover:opacity-100 absolute top-1.5 left-1.5">
-          <GripVertical className="w-3 h-3" />
-        </div>
-      )}
-      <div className="font-bold text-charcoal tabular-nums pl-3">{shift.start}-{shift.end}</div>
-      <div className="font-bold text-charcoal mt-0.5 truncate">{emp?.name || 'Unassigned'}</div>
-      <div className="text-[10px] font-semibold opacity-80 truncate">{shift.role}</div>
-      <div className="text-[10px] text-slate-500 truncate">{shift.area}</div>
-      <div className="flex items-center justify-between mt-1.5 text-[10px] text-slate-500">
-        <span className="tabular-nums">{shift.hours}h · ${shift.cost}</span>
-        {checklist ? (
-          <span className="inline-flex items-center gap-0.5 font-bold text-[#0D9488]">
-            <ListChecks className="w-3 h-3" /> {checklist.items.filter((i) => i.done).length}/{checklist.items.length}
-          </span>
-        ) : (
-          <span className="w-4 h-4 rounded bg-white/70 border border-slate-200 flex items-center justify-center font-black text-[8px] text-slate-500">N</span>
-        )}
-      </div>
-    </div>
-  );
-};
-
-// ============================================================
 //  Add shift modal
 // ============================================================
 
 const AddShiftModal: React.FC<{
   defaultDayIndex: number;
-  defaultDepartment?: Department;
   editing?: Shift;
   defaultEmployeeId?: string;
   onClose: () => void;
   onSave: (s: Shift) => void;
-}> = ({ defaultDayIndex, defaultDepartment, defaultEmployeeId, editing, onClose, onSave }) => {
+}> = ({ defaultDayIndex, defaultEmployeeId, editing, onClose, onSave }) => {
   const { calendar } = useStaffHub();
   const { dateLabel } = calendar;
   const { staff, week } = useStaffHub();
   const defaultEmp = defaultEmployeeId ? staff.find((s) => s.id === defaultEmployeeId) : undefined;
-  const [dept, setDept] = React.useState<Department>(editing?.department ?? defaultEmp?.department ?? defaultDepartment ?? 'Member Services');
+  const [dept, setDept] = React.useState<Department>(editing?.department ?? defaultEmp?.department ?? 'Member Services');
   const [employeeId, setEmployeeId] = React.useState<string>(editing ? editing.employeeId ?? '' : defaultEmployeeId ?? staff.find((e) => e.active && e.department === dept)?.id ?? '');
-  const [role, setRole] = React.useState(editing?.role ?? defaultEmp?.jobTitle ?? ROLES_BY_DEPT[dept][0]);
+  const [role, setRole] = React.useState(editing?.role ?? (defaultEmp?.jobTitle || ROLES_BY_DEPT[dept][0]));
   const [dayIndex, setDayIndex] = React.useState(defaultDayIndex);
   const [start, setStart] = React.useState(editing?.start ?? '4:00 PM');
   const [end, setEnd] = React.useState(editing?.end ?? '9:00 PM');
@@ -1336,30 +1077,6 @@ const StatCell: React.FC<{ label: string; value: string; sub?: string; tone?: 'o
     </div>
   );
 };
-
-const MetaCol: React.FC<{ label: string; value: string; sub?: string }> = ({ label, value, sub }) => (
-  <div>
-    <div className="text-[10px] font-black tracking-widest text-slate-400 mb-0.5">{label}</div>
-    <div className="text-sm font-bold text-charcoal">{value}</div>
-    {sub && <div className="text-[11px] text-slate-500 mt-0.5">{sub}</div>}
-  </div>
-);
-
-const StatusChip: React.FC<{ status: ShiftStatus }> = ({ status }) => {
-  const styles: Record<ShiftStatus, string> = {
-    Scheduled: 'bg-[#0D9488]/10 text-[#0D9488] border-[#0D9488]/25',
-    Conflict: 'bg-red-50 text-red-600 border-red-200',
-    Open: 'bg-amber-50 text-amber-600 border-amber-200',
-  };
-  return <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${styles[status]}`}>{status}</span>;
-};
-
-const LegendDot: React.FC<{ color: string; label: string }> = ({ color, label }) => (
-  <div className="inline-flex items-center gap-2 text-slate-500">
-    <span className={`w-2 h-2 rounded-full ${color}`} />
-    {label}
-  </div>
-);
 
 const SlideRow: React.FC<{ label: string; value: string; label2: string; value2: string }> = ({ label, value, label2, value2 }) => (
   <div className="grid grid-cols-2 divide-x divide-slate-100">

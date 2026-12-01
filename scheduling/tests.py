@@ -5,6 +5,7 @@ from django.test import TestCase
 
 from core import people
 from core.models import Staff
+from operations.models import ChecklistInstance, ChecklistTemplate
 from .commands import execute
 from .models import Acknowledgement, PublishedShift, Shift
 from .recommendations import recommend
@@ -200,3 +201,67 @@ class SchedulingWorkflowTests(TestCase):
         self.assertEqual([row["id"] for row in me["publishedShifts"]], ["a"])
         self.assertFalse(me["recommendations"])
         self.assertEqual(me["shifts"][0]["cost"], 0)
+
+    def test_roster_cell_move_preserves_shift_details_until_new_assignment_is_published(self):
+        self.lee.department = "Facility Operations"
+        self.lee.save(update_fields=["department"])
+        self.shift("desk", self.alex, start="8:15 AM", end="12:45 PM", area="Lobby",
+                   notes="Prepare the arrivals list.", recurring={"frequency": "Weekly", "weeks": 2},
+                   **{"break": "15 minutes, paid"})
+        # A stored labor estimate can differ from the current default for that role.
+        Shift.objects.filter(pk="desk").update(hourly_rate="29.50")
+        template = ChecklistTemplate.objects.create(name="Opening", items=[])
+        checklist = ChecklistInstance.objects.create(shift_id="desk", template=template, template_name=template.name)
+        self.apply("publishSchedule")
+        before, = self.snapshot()["shifts"]
+
+        self.apply("bulkUpdateShifts", {"ids": ["desk"], "patch": {"employeeId": self.lee.pk, "dayIndex": 4}})
+        expected = {**before, "employeeId": self.lee.pk, "dayIndex": 4,
+                    "date": (self.week + timedelta(days=4)).isoformat()}
+        draft = self.snapshot()
+        self.assertEqual(draft["scheduleStatus"], "Draft")
+        self.assertEqual(draft["shifts"], [expected])
+        self.assertEqual(draft["publishedShifts"], [before])
+        self.assertEqual(self.snapshot(self.alex)["shifts"][0]["checklistInstanceId"], checklist.pk)
+        self.assertEqual(self.snapshot(self.lee)["shifts"], [])
+        self.assertEqual(self.snapshot(week=self.week + timedelta(weeks=1))["shifts"][0]["employeeId"], self.alex.pk)
+
+        self.apply("publishSchedule")
+        self.assertEqual(self.snapshot(self.alex)["shifts"], [])
+        self.assertEqual(self.snapshot(self.lee)["shifts"], [{**expected, "cost": 0}])
+        self.assertTrue(Acknowledgement.objects.filter(shift_id="desk", employee=self.lee, status="Pending").exists())
+
+    def test_roster_can_assign_and_reopen_shift_with_employee_and_day_changed_together(self):
+        self.shift("coverage", dayIndex=6)
+        self.apply("publishSchedule")
+        assign = {"ids": ["coverage"], "patch": {"employeeId": self.lee.pk, "dayIndex": 1}}
+        with self.assertRaises(PermissionDenied):
+            self.apply("bulkUpdateShifts", assign, self.lee)
+        with self.assertRaises(Staff.DoesNotExist):
+            self.apply("bulkUpdateShifts", {"ids": ["coverage"], "patch": {"employeeId": "missing", "dayIndex": 1}})
+        self.alex.active = False
+        self.alex.save(update_fields=["active"])
+        with self.assertRaises(Staff.DoesNotExist):
+            self.apply("bulkUpdateShifts", {"ids": ["coverage"], "patch": {"employeeId": self.alex.pk, "dayIndex": 1}})
+        self.alex.active = True
+        self.alex.save(update_fields=["active"])
+        with self.assertRaises(ValidationError):
+            self.apply("bulkUpdateShifts", {"ids": ["coverage"], "patch": {"employeeId": self.lee.pk, "dayIndex": 7}})
+        original, = self.snapshot()["shifts"]
+        self.assertEqual((original["dayIndex"], original["employeeId"], original["status"]), (6, None, "Open"))
+
+        self.apply("bulkUpdateShifts", assign)
+        assigned, = self.snapshot()["shifts"]
+        self.assertEqual((assigned["dayIndex"], assigned["employeeId"], assigned["status"]), (1, self.lee.pk, "Scheduled"))
+        self.assertEqual(self.snapshot(self.alex)["shifts"][0]["status"], "Open")
+        self.apply("publishSchedule")
+        self.apply("bulkUpdateShifts", {"ids": ["coverage"], "patch": {"employeeId": self.alex.pk, "dayIndex": 1}})
+        moved, = self.snapshot()["shifts"]
+        self.assertEqual((moved["dayIndex"], moved["employeeId"]), (1, self.alex.pk))
+        self.assertEqual(self.snapshot(self.lee)["shifts"][0]["employeeId"], self.lee.pk)
+        self.apply("bulkUpdateShifts", {"ids": ["coverage"], "patch": {"employeeId": None, "dayIndex": 2}})
+        self.assertFalse(self.snapshot(self.alex)["shifts"])
+        self.apply("publishSchedule")
+        reopened, = self.snapshot(self.alex)["shifts"]
+        self.assertEqual((reopened["id"], reopened["dayIndex"], reopened["employeeId"], reopened["status"]),
+                         ("coverage", 2, None, "Open"))

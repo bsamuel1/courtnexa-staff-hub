@@ -11,6 +11,25 @@
 | `Acknowledgement` | New or changed assigned shifts request a response from the current assignee. Reassigning or updating supersedes older pending responses. Repeating an unchanged publication creates no additional requests. |
 | `ScheduleTemplate` | Stores the week's shift pattern. Applying appends new shifts at the corresponding weekdays in the selected week. Inactive assignees are released as open coverage. |
 
+## Roster grid
+
+The manager grid has a row for each staff member and an **Open shifts** row for unassigned work. Week view shows Monday through Sunday. Day view shows the selected date. Each cell contains every draft shift whose `employeeId` and `dayIndex` match the row and column. Cards show the shift role and local times using a 24-hour clock.
+
+Dropping a card into a cell sends one `bulkUpdateShifts` command with the shift ID, target employee ID and target day index. With the manager session, send the week and revision from the current snapshot. This example moves `sh-1` to Emily's Friday cell.
+
+```json
+{
+  "name": "bulkUpdateShifts",
+  "payload": {"ids": ["sh-1"], "patch": {"employeeId": "ep", "dayIndex": 4}},
+  "week": "2026-12-28",
+  "revision": 8
+}
+```
+
+`dayIndex` runs from 0 (Monday) to 6 (Sunday). The example resolves to Friday, January 1, 2027. Use `"employeeId": null` for the **Open shifts** row. The server updates the date and assignee together on the existing shift. The shift retains its department, role, time, stored labor rate and checklist link. A recurring shift moves one dated occurrence. Dropping a card directly onto another card invokes `swapShiftEmployees`, which exchanges their draft assignees and keeps each shift on its date.
+
+Publication makes the new assignment and date visible in the staff app. Until then, an employee who previously held the shift still sees its last published version and its published checklist.
+
 ## Publication and employee actions
 
 - Explicit blocked availability, inactive staff and overlapping assignments prevent publication. Positive availability windows and preferred hours rank candidates in the scheduling UI. Back-to-back shifts are allowed.

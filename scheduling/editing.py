@@ -6,7 +6,7 @@ from django.utils import timezone
 from .models import Acknowledgement, PublishedShift, ScheduleTemplate, ScheduleWeek, Shift, new_id
 from .publication import summarize
 from .rules import (
-    DEPARTMENTS, department, draft_data, object_field, required,
+    DEPARTMENTS, active_staff, department, draft_data, object_field, required,
     serialize_shift, set_fields, span, text, weekday, week_shifts,
 )
 
@@ -107,7 +107,21 @@ def bulk_update(p, actor, week, manager):
     patch = object_field(p, "patch")
     if set(patch) - {"employeeId", "department", "role", "dayIndex", "area", "location", "start", "end", "break", "notes"}:
         raise ValidationError("Unsupported bulk change.")
-    for row in selected(week, required(p, "ids")):
+    rows = selected(week, required(p, "ids"))
+    if patch and patch.keys() <= {"employeeId", "dayIndex"}:
+        # A roster move changes only the assignment/date of the stored occurrence.
+        changes = {}
+        if "employeeId" in patch:
+            staff_id = patch["employeeId"]
+            changes["employee"] = active_staff(staff_id) if staff_id is not None else None
+        elif any(row.employee_id and not row.employee.active for row in rows):
+            raise ValidationError("Reassign inactive staff before moving their shifts.")
+        if "dayIndex" in patch:
+            changes["date"] = week + timedelta(days=weekday(patch["dayIndex"]))
+        Shift.objects.filter(pk__in=[row.pk for row in rows]).update(**changes)
+        dirty(week)
+        return
+    for row in rows:
         upsert({**serialize_shift(row), **patch}, week)
 
 
