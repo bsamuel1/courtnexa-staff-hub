@@ -120,12 +120,13 @@ class StaffHubIntegrationTests(TestCase):
         self.assertEqual(self.by_id(self.hub(self.emily, week), "shifts", "late")["employeeId"], "ep")
         self.command(self.emily, week, "toggleChecklistItem", {"instanceId": checklist, "itemId": "i1"}, expected_status=403)
 
-    def test_retired_trade_commands_are_unavailable_to_employees_and_managers(self):
+    def test_retired_scheduling_commands_are_unavailable_to_employees_and_managers(self):
         for client in (self.emily, self.manager):
             initial = self.hub(client, self.seeded_week)
             self.assertNotIn("trades", initial)
             self.assertNotIn("tradeCandidates", initial)
-            for name in ("proposeTrade", "decideTrade", "approveTrade"):
+            self.assertNotIn("timeOff", initial)
+            for name in ("proposeTrade", "decideTrade", "approveTrade", "addTimeOffRequest", "decideTimeOff"):
                 with self.subTest(name=name, manager=client is self.manager):
                     result = self.command(client, self.seeded_week, name, expected_status=400)
                     self.assertEqual(result["error"], "Unknown Staff Hub command.")

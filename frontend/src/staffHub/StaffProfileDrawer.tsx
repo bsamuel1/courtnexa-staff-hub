@@ -11,7 +11,7 @@ import { allowedRoles, AvailabilityFields, BlockedFields, CertificationFields, b
 const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void; onOpenTask?: (id: string) => void }> = ({ staffId, onClose, onOpenTask }) => {
   const { calendar } = useStaffHub();
   const { numbers } = calendar;
-  const { getStaff, staffName, shifts, tasks, setTaskState, timeOff, checklistInstances, activity, addManagerNote, session } = useStaffHub();
+  const { getStaff, staffName, shifts, tasks, setTaskState, checklistInstances, activity, addManagerNote, session } = useStaffHub();
   const member = getStaff(staffId);
   const [editing, setEditing] = React.useState(false);
   const [noteDraft, setNoteDraft] = React.useState('');
@@ -27,7 +27,6 @@ const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void; onOpe
     .sort((a, b) => a.dayIndex - b.dayIndex);
   const assignedTasks = tasks.filter(task => task.assigneeIds.includes(staffId));
   const completedTasks = assignedTasks.filter(task => task.state === 'Done');
-  const timeOffHistory = timeOff.filter((t) => t.employeeId === staffId);
   const myChecklists = checklistInstances.filter((c) => c.staffId === staffId);
   const myActivity = activity.filter((a) => a.staffId === staffId).slice(0, 8);
   const scheduledHours = upcomingShifts.reduce((a, s) => a + s.hours, 0);
@@ -161,17 +160,6 @@ const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void; onOpe
                   </div>
                 </div>;
               })}
-            </div>
-
-            <SectionLabel>TIME-OFF HISTORY</SectionLabel>
-            <div className="space-y-2 mb-4">
-              {timeOffHistory.length === 0 && <div className="text-xs text-slate-400">No requests on file.</div>}
-              {timeOffHistory.map((t) => (
-                <div key={t.id} className="rounded-xl border border-slate-100 p-3 text-sm flex items-center justify-between">
-                  <span className="text-charcoal">{t.kind} · {t.dayIndices.map((d) => WEEK_DAYS[d]).join(', ')}</span>
-                  <span className={`text-[11px] font-bold ${t.status === 'Approved' ? 'text-emerald-600' : t.status === 'Rejected' ? 'text-red-500' : 'text-amber-600'}`}>{t.status}</span>
-                </div>
-              ))}
             </div>
 
             <SectionLabel>CERTIFICATIONS</SectionLabel>

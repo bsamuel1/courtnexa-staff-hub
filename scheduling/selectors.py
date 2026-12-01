@@ -1,6 +1,6 @@
 from django.db.models import Q
 
-from .models import Acknowledgement, PublishedShift, ScheduleTemplate, ScheduleWeek, TimeOff
+from .models import Acknowledgement, PublishedShift, ScheduleTemplate, ScheduleWeek
 from .publication import publish_diff
 from .recommendations import CandidatePool
 from .rules import WeekRules, draft_data, span
@@ -8,7 +8,6 @@ from .rules import WeekRules, draft_data, span
 
 def state(actor, week, manager):
     published = PublishedShift.objects.filter(date__range=span(week)).order_by("date", "shift_id")
-    requests = TimeOff.objects.filter(week=week).prefetch_related("days").order_by("-submitted_at")
     acks = Acknowledgement.objects.filter(week=week).order_by("-created_at")
     recommendations = {}
     changes = []
@@ -22,7 +21,6 @@ def state(actor, week, manager):
         unchanged = not changes and all(row["status"] != "Conflict" for row in drafts)
         is_published = unchanged and ScheduleWeek.objects.filter(pk=week, draft=False).exists()
     else:
-        requests = requests.filter(employee=actor)
         acks = acks.filter(employee=actor)
         visible = published.filter(Q(employee=actor) | Q(employee__isnull=True))
         snapshots = [{**item.data, "cost": 0} for item in visible]
@@ -34,12 +32,6 @@ def state(actor, week, manager):
         "scheduleStatus": "Published" if is_published else "Draft",
         "publishDiff": changes,
         "recommendations": recommendations,
-        "timeOff": [{
-            "id": item.pk, "employeeId": item.employee_id, "kind": item.kind,
-            "reason": item.reason, "status": item.status, "reviewNote": item.review_note,
-            "dayIndices": [day.date.weekday() for day in item.days.all()],
-            "submittedAt": item.submitted_at.isoformat(),
-        } for item in requests],
         "acknowledgements": [{
             "id": item.pk, "staffId": item.employee_id, "shiftId": item.shift_id,
             "changeSummary": item.summary, "status": item.status, "createdAt": item.created_at.isoformat(),

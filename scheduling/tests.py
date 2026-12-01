@@ -113,16 +113,10 @@ class SchedulingWorkflowTests(TestCase):
         self.assertIsNone(self.snapshot()["shifts"][0]["employeeId"])
         self.assertEqual(self.snapshot(self.alex)["shifts"][0]["status"], "Open")
 
-    def test_overlap_and_approved_leave_block_publication_only_in_their_week(self):
+    def test_overlap_blocks_only_that_weeks_publication(self):
         record = self.shift("first", self.alex)
         self.shift("second", self.alex, start="4:30 PM", end="6:00 PM")
         with self.assertRaisesMessage(ValidationError, "overlapping"):
-            self.apply("publishSchedule")
-        self.apply("deleteShift", {"id": "second"})
-        req = self.apply("addTimeOffRequest", {"req": {"employeeId": self.alex.pk, "dayIndices": [0],
-                             "kind": "PTO", "reason": "Holiday"}}, self.alex)
-        self.apply("decideTimeOff", {"id": req, "next": "Approved"})
-        with self.assertRaisesMessage(ValidationError, "approved PTO"):
             self.apply("publishSchedule")
         self.apply("upsertShift", {"s": {**record, "id": "other"}}, week=self.week + timedelta(weeks=1))
         self.apply("publishSchedule", week=self.week + timedelta(weeks=1))
@@ -147,6 +141,17 @@ class SchedulingWorkflowTests(TestCase):
         with self.assertRaisesMessage(ValidationError, "already assigned"):
             self.apply("assignStaffToOpenShift", {"shiftId": "open", "staffId": self.lee.pk}, self.lee)
         self.assertEqual(PublishedShift.objects.get(pk="open").employee_id, self.alex.pk)
+
+    def test_explicit_weekly_unavailability_blocks_recommendation_and_self_claim(self):
+        self.alex.unavailable = [{"dayOfWeek": 1, "reason": "Weekly training"}]
+        self.alex.save(update_fields=["unavailable"])
+        self.shift("open")
+        self.apply("publishSchedule")
+        candidates = self.snapshot()["recommendations"]["open"]
+        self.assertNotIn(self.alex.pk, [candidate["staff"]["id"] for candidate in candidates])
+        with self.assertRaisesMessage(ValidationError, "Weekly training"):
+            self.apply("assignStaffToOpenShift", {"shiftId": "open", "staffId": self.alex.pk}, self.alex)
+        self.assertIsNone(PublishedShift.objects.get(pk="open").employee_id)
 
     def test_cannot_work_releases_a_published_assignment_for_another_employee(self):
         self.shift("a", self.alex)

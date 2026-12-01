@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 
 from core.models import Staff
-from .models import Shift, TimeOffDay
+from .models import Shift
 
 
 DEPARTMENTS = {
@@ -123,19 +123,12 @@ class WeekRules:
         for shift in self.shifts:
             if shift.employee_id:
                 self.by_employee_day[(shift.employee_id, shift.date)].append(shift)
-        self.absences = {
-            (row.request.employee_id, row.date): row.request.kind
-            for row in TimeOffDay.objects.filter(date__range=span(week), request__status="Approved").select_related("request")
-        }
 
     def conflict(self, shift, employee):
         if not employee:
             return ""
         if not employee.active:
             return f"{employee.name} is inactive."
-        absent = self.absences.get((employee.pk, shift.date))
-        if absent:
-            return f"{employee.name} has approved {absent} on this day."
         dow = (shift.date.weekday() + 1) % 7
         for window in employee.unavailable:
             if window.get("dayOfWeek") != dow:

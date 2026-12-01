@@ -6,14 +6,13 @@ from django.db import transaction
 from . import editing, requests
 from .models import ScheduleWeek
 
-MANAGER_ACTIONS = {**editing.MANAGER_ACTIONS, **requests.MANAGER_ACTIONS}
-ACTIONS = {**MANAGER_ACTIONS, **requests.SHARED_ACTIONS}
+ACTIONS = {**editing.MANAGER_ACTIONS, **requests.SHARED_ACTIONS}
 
 
 @transaction.atomic
 def execute(name, payload, actor, week, manager):
     action = ACTIONS[name]
-    if name in MANAGER_ACTIONS and not manager:
+    if name in editing.MANAGER_ACTIONS and not manager:
         raise PermissionDenied("Manager access is required.")
     if week.weekday() != 0:
         raise ValidationError("The selected week must begin on a Monday.")

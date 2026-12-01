@@ -2,22 +2,21 @@ import React from 'react';
 import { request } from '../api';
 import {
   Plus, Search, ChevronLeft, ChevronRight, CalendarDays, X, Copy, AlertTriangle, Save,
-  ChevronDown, ChevronUp, FileText, CalendarOff, Repeat2, Check, GripVertical, CheckSquare,
+  ChevronDown, ChevronUp, FileText, Repeat2, Check, GripVertical, CheckSquare,
   Square, Trash2, Sparkles, ListChecks, LayoutTemplate, UserPlus, Users, Flag,
 } from 'lucide-react';
 import { useStaffHub } from './data/StaffHubContext';
-import type { Department, Shift, ShiftStatus, TimeOffStatus } from './data/types';
+import type { Department, Shift, ShiftStatus } from './data/types';
 import {
   dayAt, AREAS_BY_DEPT, CLUB_LOCATION, DEPARTMENTS, ROLES_BY_DEPT, WEEK_DAYS,
 } from './data/calendar';
 import { nextId, timeToHour, type CandidateScore } from './data/helpers';
 import {
-  Avatar, CenterModalShell, CloseBtn, Field, HeaderChipBtn, IconBtn, FilterChip, ModalShell, Select, SlideoutShell, TextArea, TextInput,
+  Avatar, CenterModalShell, CloseBtn, Field, IconBtn, FilterChip, ModalShell, Select, SlideoutShell, TextArea, TextInput,
 } from './shared/ui';
 
 type ViewMode = 'Week' | 'Day';
 type Filter = 'All staff' | 'Working' | 'Coverage gaps' | 'Conflicts';
-type PanelKind = 'timeoff' | 'templates' | null;
 
 const SchedulingTab: React.FC<{
   onOpenStaff: (id: string) => void;
@@ -27,11 +26,10 @@ const SchedulingTab: React.FC<{
   const { calendar } = useStaffHub();
   const { dateLabel } = calendar;
   const {
-    week, setWeek, notify, shifts, staff, timeOff, scheduleStatus,
+    week, setWeek, notify, shifts, staff, scheduleStatus,
     upsertShift, deleteShift, moveShiftToCell, swapShiftEmployees, duplicateShift,
     bulkUpdateShifts, bulkDeleteShifts, copyShiftsToDay, copyDepartmentToDepartment,
     getPublishDiff, publishSchedule, saveScheduleTemplate, applyScheduleTemplate,
-    decideTimeOff,
     assignStaffToOpenShift,
   } = useStaffHub();
 
@@ -46,7 +44,7 @@ const SchedulingTab: React.FC<{
   const [query, setQuery] = React.useState('');
   const [filter, setFilter] = React.useState<Filter>('All staff');
   const [addOpen, setAddOpen] = React.useState<{ dayIndex: number; department?: Department; employeeId?: string; editing?: Shift } | null>(null);
-  const [panel, setPanel] = React.useState<PanelKind>(null);
+  const [templatesOpen, setTemplatesOpen] = React.useState(false);
   const [selectMode, setSelectMode] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [copyModal, setCopyModal] = React.useState<'day' | 'department' | 'selected' | null>(null);
@@ -62,7 +60,6 @@ const SchedulingTab: React.FC<{
     return { scheduled, labor, staff: staffCount, gaps, conflicts };
   }, [shifts]);
 
-  const pendingTimeOffCount = timeOff.filter((t) => t.status === 'Pending').length;
   const pendingDiffCount = getPublishDiff().length;
 
   const unscheduledStaff = staff.filter((s) => s.active && !shifts.some((sh) => sh.employeeId === s.id));
@@ -113,9 +110,6 @@ const SchedulingTab: React.FC<{
             <p className="text-sm text-slate-500 mt-1">Build coverage, control labor, and keep every shift accountable.</p>
           </div>
           <div className="flex items-center gap-3 flex-wrap justify-end">
-            <HeaderChipBtn onClick={() => setPanel('timeoff')} icon={<CalendarOff className="w-4 h-4" />} count={pendingTimeOffCount} tone="amber">
-              Time off
-            </HeaderChipBtn>
             <button
               onClick={() => setAddOpen({ dayIndex })}
               className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white font-bold text-sm shadow-sm hover:opacity-95"
@@ -208,7 +202,7 @@ const SchedulingTab: React.FC<{
               Copy
             </button>
             <button
-              onClick={() => setPanel('templates')}
+              onClick={() => setTemplatesOpen(true)}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-white border border-slate-200 text-sm font-bold text-charcoal hover:bg-slate-50"
             >
               <LayoutTemplate className="w-4 h-4" />
@@ -316,18 +310,9 @@ const SchedulingTab: React.FC<{
         />
       )}
 
-      {panel === 'timeoff' && (
-        <TimeOffPanel
-          requests={timeOff}
-          onClose={() => setPanel(null)}
-          onDecision={(id, next, note) => decideTimeOff(id, next, note)}
-          onOpenStaff={onOpenStaff}
-        />
-      )}
-
-      {panel === 'templates' && (
+      {templatesOpen && (
         <TemplatesPanel
-          onClose={() => setPanel(null)}
+          onClose={() => setTemplatesOpen(false)}
           onSave={saveScheduleTemplate}
           onApply={applyScheduleTemplate}
         />
@@ -1090,7 +1075,7 @@ const ShiftDetailsSlideout: React.FC<{
               <AlertTriangle className="w-4 h-4" /> Availability conflict
             </div>
             <div className="text-sm text-red-700/90 leading-relaxed">{shift.conflictReason}</div>
-            <div className="mt-3 text-[11px] text-red-600/80">Approved availability is a hard constraint — this shift cannot be published until it is resolved.</div>
+            <div className="mt-3 text-[11px] text-red-600/80">Resolve this conflict before publishing the schedule.</div>
           </div>
         )}
 
@@ -1388,85 +1373,5 @@ const SlideRow: React.FC<{ label: string; value: string; label2: string; value2:
     </div>
   </div>
 );
-
-// ============================================================
-//  Time-off approval panel
-// ============================================================
-
-const TimeOffPanel: React.FC<{
-  requests: ReturnType<typeof useStaffHub>['timeOff'];
-  onClose: () => void;
-  onDecision: (id: string, next: TimeOffStatus, note?: string) => void;
-  onOpenStaff: (id: string) => void;
-}> = ({ requests, onClose, onDecision, onOpenStaff }) => {
-  const { calendar } = useStaffHub();
-  const { numbers } = calendar;
-  const { staffName } = useStaffHub();
-  const pending = requests.filter((r) => r.status === 'Pending');
-  const resolved = requests.filter((r) => r.status !== 'Pending');
-  return (
-    <SlideoutShell onClose={onClose} widthClass="max-w-[520px]" ariaLabel="Time off requests">
-      <div className="p-6">
-        <div className="flex items-start justify-between mb-1">
-          <div>
-            <div className="text-[11px] font-black tracking-widest text-amber-600">TIME OFF</div>
-            <h3 className="font-display font-black text-3xl tracking-tight text-charcoal mt-1">Requests</h3>
-            <p className="text-sm text-slate-500 mt-1">Approved requests become hard scheduling constraints automatically.</p>
-          </div>
-          <CloseBtn onClick={onClose} />
-        </div>
-
-        <div className="text-[11px] font-black tracking-widest text-slate-500 mt-6 mb-2">PENDING ({pending.length})</div>
-        <div className="space-y-3">
-          {pending.length === 0 && <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-sm text-slate-500 text-center">Nothing waiting on you — nice.</div>}
-          {pending.map((r) => (
-            <div key={r.id} className="rounded-2xl border border-slate-200 p-4">
-              <div className="flex items-start gap-3">
-                <button onClick={() => onOpenStaff(r.employeeId)}><Avatar name={staffName(r.employeeId)} /></button>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => onOpenStaff(r.employeeId)} className="font-bold text-charcoal hover:text-[#0D9488]">{staffName(r.employeeId)}</button>
-                    <span className={`text-[10px] font-black tracking-widest px-2 py-0.5 rounded-full ${r.kind === 'PTO' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}`}>
-                      {r.kind === 'PTO' ? 'PTO' : 'UNPAID'}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">{r.dayIndices.map((d) => `${WEEK_DAYS[d]} ${numbers[d]}`).join(', ')} · submitted {r.submittedAt}</div>
-                  <div className="text-sm text-charcoal mt-2">{r.reason}</div>
-                  <div className="flex items-center gap-2 mt-3">
-                    <button onClick={() => onDecision(r.id, 'Approved')} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white font-bold text-xs">
-                      <Check className="w-3.5 h-3.5" /> Approve
-                    </button>
-                    <button onClick={() => onDecision(r.id, 'Rejected')} className="h-9 px-4 rounded-full border border-slate-200 text-charcoal font-bold text-xs hover:bg-slate-50">Reject</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {resolved.length > 0 && (
-          <>
-            <div className="text-[11px] font-black tracking-widest text-slate-500 mt-6 mb-2">RESOLVED</div>
-            <div className="space-y-2">
-              {resolved.map((r) => {
-                const tone = r.status === 'Approved' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-red-600 bg-red-50 border-red-200';
-                return (
-                  <div key={r.id} className="rounded-xl border border-slate-100 p-3 flex items-center gap-3">
-                    <Avatar name={staffName(r.employeeId)} size="sm" />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-bold text-charcoal truncate">{staffName(r.employeeId)} · {r.dayIndices.map((d) => WEEK_DAYS[d]).join(', ')}</div>
-                      <div className="text-[11px] text-slate-500 truncate">{r.reason}</div>
-                    </div>
-                    <span className={`text-[10px] font-black tracking-widest px-2 py-0.5 rounded-full border ${tone}`}>{r.status.toUpperCase()}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
-    </SlideoutShell>
-  );
-};
 
 export default SchedulingTab;

@@ -1,13 +1,13 @@
 # Integrating the Staff Hub
 
-This reference application operates one club per database. Managers and admins use the club workspace at `/`. Staff and trainers use the staff app at `/employee/` for their published schedules, open shifts, leave requests, shared tasks, checklists and notifications. Both workspaces use the same Django API. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions.
+This reference application operates one club per database. Managers and admins use the club workspace at `/`. Staff and trainers use the staff app at `/employee/` for their published schedules, open shifts, shared tasks, checklists and notifications. Both workspaces use the same Django API. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions.
 
 ## Where responsibilities live
 
 | Package | Owns | Live integration point |
 | --- | --- | --- |
 | `core` | Signed-in employee, staff directory, invitations, access checks, manager notes, revision and activity | Map the authenticated user to an active club staff membership. Replace role/department choices with club definitions. |
-| `scheduling` | Dated shifts, draft and published views, recurring instances, time off, open-shift claims, acknowledgements and schedule templates | Map external staff and shift IDs. Preserve publication and assignment changes as atomic operations. |
+| `scheduling` | Dated shifts, draft and published views, recurring instances, open-shift claims, acknowledgements and schedule templates | Map external staff and shift IDs. Preserve publication and assignment changes as atomic operations. |
 | `operations` | Shared tasks, assignee memberships, personal task notifications, checklist templates and per-shift item snapshots | Map assignees to club staff and keep completion on the shared task. |
 | `frontend/src/staffHub/data/StaffHubContext.tsx` | Shared frontend state, command submission, revision conflicts and refresh | Keep the response fields stable or translate in this adapter. |
 | `core/views.py` | Session, authorized state projection, command gateway and error mapping | Bind HTTP to the live identity and club context. |
@@ -55,11 +55,10 @@ Use the revision from the current snapshot. The command, audit entry and revisio
 | Draft scheduling (manager) | `upsertShift`, `deleteShift`, `moveShiftToCell`, `swapShiftEmployees`, `duplicateShift`, `bulkUpdateShifts`, `bulkDeleteShifts`, `copyShiftsToDay`, `copyDepartmentToDepartment` |
 | Publication and reuse (manager) | `saveScheduleTemplate`, `applyScheduleTemplate`, `publishSchedule`, `unpublishSchedule` |
 | Open shifts and confirmations | `assignStaffToOpenShift` for manager assignment or employee self-claim, `respondAcknowledgement` for the assigned person's decision |
-| Leave | `addTimeOffRequest` for a new request, `decideTimeOff` for a manager decision |
 | Tasks | `addTask`, `updateTask`, `setTaskState`, `markTaskNotificationRead` |
 | Checklists | `addChecklistTemplate`, `updateChecklistTemplate`, `deleteChecklistTemplate`, `attachChecklistToShift`, `removeChecklistFromShift`, `toggleChecklistItem`, `flagChecklistIssue`, `createTaskFromChecklistIssue` |
 
-The staff app can fetch `GET /api/v1/hub/?view=employee` and submit commands with the returned revision and its own session. This projection includes the employee's published assignments and checklists, published open shifts, personal leave requests, acknowledgements, assigned tasks and task notifications. To confirm a schedule change, send `respondAcknowledgement` with `{"id": "<acknowledgement ID>", "next": "Acknowledged"}`. Use `"Cannot work"` to release the published assignment for coverage. Domain command handlers validate the payload and enforce ownership. The cross-role workflow tests exercise staff actions over HTTP. [Workflow tests](../operations/test_integration.py)
+The staff app can fetch `GET /api/v1/hub/?view=employee` and submit commands with the returned revision and its own session. This projection includes the employee's published assignments and checklists, published open shifts, acknowledgements, assigned tasks and task notifications. To confirm a schedule change, send `respondAcknowledgement` with `{"id": "<acknowledgement ID>", "next": "Acknowledged"}`. Use `"Cannot work"` to release the published assignment for coverage. Domain command handlers validate the payload and enforce ownership. The cross-role workflow tests exercise staff actions over HTTP. [Workflow tests](../operations/test_integration.py)
 
 ## Task assignments and completion
 

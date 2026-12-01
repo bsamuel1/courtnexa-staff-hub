@@ -1,14 +1,12 @@
-from datetime import timedelta
-
 from django.utils import timezone
 
 from .editing import pattern
-from .models import Acknowledgement, PublishedShift, ScheduleTemplate, ScheduleWeek, Shift, TimeOff, TimeOffDay
+from .models import Acknowledgement, PublishedShift, ScheduleTemplate, ScheduleWeek, Shift
 from .rules import serialize_shift, set_fields
 
 
 def seed(data, week):
-    """Import the prototype scenario with shift and leave dates anchored to the requested Monday."""
+    """Import the prototype scenario with shift dates anchored to the requested Monday."""
     ScheduleWeek.objects.create(monday=week, draft=True, published_at=timezone.now())
     attached = {c["shiftId"]: c["id"] for c in data.get("INITIAL_CHECKLIST_INSTANCES", [])}
     for record in data["INITIAL_SHIFTS"]:
@@ -17,11 +15,6 @@ def seed(data, week):
         shift.save()
         row = serialize_shift(shift, attached.get(shift.pk))
         PublishedShift.objects.create(shift=shift, employee=shift.employee, date=shift.date, data=row)
-    for record in data["INITIAL_TIME_OFF"]:
-        item = TimeOff.objects.create(id=record["id"], employee_id=record["employeeId"], week=week,
-                                      status=record["status"], reason=record["reason"], kind=record["kind"])
-        TimeOffDay.objects.bulk_create([TimeOffDay(request=item, date=week + timedelta(days=day))
-                                       for day in record["dayIndices"]])
     for record in data["INITIAL_ACKS"]:
         Acknowledgement.objects.create(
             id=record["id"], week=week, employee_id=record["staffId"], shift_id=record["shiftId"],

@@ -47,28 +47,6 @@ class PublishedShift(models.Model):
     data = models.JSONField()
 
 
-class TimeOff(models.Model):
-    id = models.CharField(max_length=100, primary_key=True, default=new_id)
-    employee = models.ForeignKey("core.Staff", on_delete=models.PROTECT)
-    week = models.DateField(db_index=True)
-    kind = models.CharField(max_length=10)
-    reason = models.TextField()
-    status = models.CharField(max_length=12, default="Pending")
-    submitted_at = models.DateTimeField(default=timezone.now)
-    review_note = models.TextField(blank=True)
-
-
-class TimeOffDay(models.Model):
-    request = models.ForeignKey(TimeOff, related_name="days", on_delete=models.CASCADE)
-    date = models.DateField(db_index=True)
-
-    class Meta:
-        ordering = ["date"]
-        constraints = [
-            models.UniqueConstraint(fields=["request", "date"], name="timeoff_unique_day"),
-        ]
-
-
 class Acknowledgement(models.Model):
     id = models.CharField(max_length=100, primary_key=True, default=new_id)
     week = models.DateField(db_index=True)

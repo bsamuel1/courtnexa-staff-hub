@@ -107,20 +107,6 @@ export type TaskNotification = {
   kind: 'assigned' | 'reassigned';
 };
 
-export type TimeOffStatus = 'Pending' | 'Approved' | 'Rejected';
-export type TimeOffKind = 'PTO' | 'Unpaid';
-
-export type TimeOffRequest = {
-  id: string;
-  employeeId: string;
-  dayIndices: number[];
-  kind: TimeOffKind;
-  reason: string;
-  submittedAt: string;
-  status: TimeOffStatus;
-  reviewNote?: string;
-};
-
 export type AckStatus = 'Superseded' | 'Pending' | 'Acknowledged' | 'Cannot work';
 
 export type Acknowledgement = {
@@ -166,7 +152,6 @@ export type ScheduleTemplate = {
 export type ActivityEntity =
   | { type: 'task'; id: string }
   | { type: 'shift'; id: string }
-  | { type: 'timeoff'; id: string }
   | { type: 'checklist'; id: string }
   | { type: 'staff'; id: string };
 

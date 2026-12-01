@@ -1,59 +1,18 @@
-from datetime import timedelta
-
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
 from .editing import dirty, week_shift
-from .models import Acknowledgement, PublishedShift, TimeOff, TimeOffDay
+from .models import Acknowledgement, PublishedShift
 from .rules import (
-    WeekRules, active_staff, different, object_field, parse_time, required,
-    serialize_shift, span, text, weekday,
+    WeekRules, active_staff, different, parse_time, required,
+    serialize_shift, span,
 )
-
-
-def for_self(actor, staff_id, manager):
-    if not manager and staff_id != actor.pk:
-        raise PermissionDenied("This action belongs to another employee.")
-
-
-def add_time_off(p, actor, week, manager):
-    data = object_field(p, "req")
-    staff_id = required(data, "employeeId")
-    for_self(actor, staff_id, manager)
-    employee = active_staff(staff_id)
-    kind = required(data, "kind")
-    if kind not in ("PTO", "Unpaid"):
-        raise ValidationError("Select PTO or unpaid leave.")
-    selected = required(data, "dayIndices")
-    if not isinstance(selected, list) or not selected or len(selected) > 7:
-        raise ValidationError("Choose one or more days in this week.")
-    dates = sorted({week + timedelta(days=weekday(day)) for day in selected})
-    if TimeOffDay.objects.filter(request__employee=employee, date__in=dates,
-                                 request__status__in=["Pending", "Approved"]).exists():
-        raise ValidationError("An existing time-off request already covers a selected day.")
-    request = TimeOff.objects.create(employee=employee, week=week, kind=kind,
-                                     reason=text(data.get("reason", ""), "reason", blank=True))
-    TimeOffDay.objects.bulk_create([TimeOffDay(request=request, date=day) for day in dates])
-    return request.pk
-
-
-def decide_time_off(p, actor, week, manager):
-    item = TimeOff.objects.get(pk=required(p, "id"), week=week)
-    choice = required(p, "next")
-    if item.status != "Pending" or choice not in ("Approved", "Rejected"):
-        raise ValidationError("A pending request can be approved or rejected once.")
-    item.status = choice
-    item.review_note = text(p.get("note", ""), "review note", blank=True)
-    item.save(update_fields=["status", "review_note"])
-    if choice == "Approved" and item.employee.shift_set.filter(
-            in_draft=True, date__in=item.days.values("date")
-    ).exists():
-        dirty(week)
 
 
 def assign(p, actor, week, manager):
     staff_id = required(p, "staffId")
-    for_self(actor, staff_id, manager)
+    if not manager and staff_id != actor.pk:
+        raise PermissionDenied("You can only claim a shift for yourself.")
     employee = active_staff(staff_id)
     row = week_shift(week, required(p, "shiftId"))
     if row.employee_id:
@@ -104,8 +63,7 @@ def respond(p, actor, week, manager):
     ack.save(update_fields=["status", "responded_at"])
 
 
-MANAGER_ACTIONS = {"decideTimeOff": decide_time_off}
 SHARED_ACTIONS = {
-    "assignStaffToOpenShift": assign, "addTimeOffRequest": add_time_off,
+    "assignStaffToOpenShift": assign,
     "respondAcknowledgement": respond,
 }

@@ -1,8 +1,10 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
+import SignOutButton from './SignOutButton';
 import NotificationsPanel from './staffHub/NotificationsPanel';
 import TasksTab from './staffHub/TasksTab';
 import {
-  ArrowLeft, AlertCircle, CalendarDays, MapPin, DoorOpen, CheckCircle2, Users, Briefcase, Clock, Coffee,
+  ArrowLeft, AlertCircle, CalendarDays, MapPin, DoorOpen, CheckCircle2, Users, Clock, Coffee,
   FileText, Zap, ChevronRight, User,
   ListChecks, Bell, X, Award, Check, Flag,
 } from 'lucide-react';
@@ -10,11 +12,11 @@ import { useStaffHub } from './staffHub/data/StaffHubContext';
 import { WEEK_DAYS, dayAt } from './staffHub/data/calendar';
 import { initials, timeToHour, toDow } from './staffHub/data/helpers';
 import type { Shift, StaffMember } from './staffHub/data/types';
-import { CenterModalShell, CloseBtn, Field, Select, TextArea } from './staffHub/shared/ui';
+import { CenterModalShell, CloseBtn, Field, TextArea } from './staffHub/shared/ui';
 
 type Screen = 'my-schedule' | 'shift-details' | 'open-shifts' | 'tasks' | 'profile';
 
-const EmployeePortalPage: React.FC = () => {
+const EmployeePortalPage: React.FC<{headerActions: HTMLElement | null}> = ({headerActions}) => {
   const [screen, setScreen] = React.useState<Screen>('my-schedule');
   const [activeShiftId, setActiveShiftId] = React.useState<string | null>(null);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
@@ -42,6 +44,16 @@ const EmployeePortalPage: React.FC = () => {
 
   return (
     <div className="flex h-[calc(100dvh-65px)] max-w-7xl flex-col pb-[env(safe-area-inset-bottom)] pt-3 sm:block sm:h-auto sm:pb-16 sm:pt-6">
+      {headerActions && createPortal(
+        <button type="button" aria-label="Notifications" aria-describedby="staff-notification-status" aria-haspopup="dialog"
+          aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(true)}
+          className="relative flex h-11 w-11 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 focus-visible:outline-teal-700">
+          <Bell size={21} aria-hidden="true"/>
+          {notifCount > 0 && <span aria-hidden="true" className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white"/>}
+          <span id="staff-notification-status" className="sr-only">
+            {notifCount === 0 ? 'No unread or pending notifications' : notifCount + (notifCount === 1 ? ' unread or pending notification' : ' unread or pending notifications')}
+          </span>
+        </button>, headerActions)}
       <div className="mb-3 flex shrink-0 flex-wrap items-end sm:mb-5 justify-between gap-4">
         <div>
           <h1 className="font-display font-black text-3xl tracking-tight sm:text-4xl">Staff app</h1>
@@ -98,7 +110,6 @@ const MyScheduleScreen: React.FC<{ me: StaffMember; onOpenShift: (id: string) =>
 }) => {
   const { calendar, publishedShifts: shifts, acknowledgements, checklistInstances } = useStaffHub();
   const { numbers, now: clock } = calendar;
-  const [timeOffOpen, setTimeOffOpen] = React.useState(false);
   const myShifts = shifts.filter((s) => s.employeeId === me.id).sort((a, b) => a.dayIndex - b.dayIndex || timeToHour(a.start) - timeToHour(b.start));
   const pendingAck = acknowledgements.find((a) => a.staffId === me.id && a.status === 'Pending');
 
@@ -202,12 +213,10 @@ const MyScheduleScreen: React.FC<{ me: StaffMember; onOpenShift: (id: string) =>
         {myShifts.map((s) => <button key={s.id} onClick={()=>onOpenShift(s.id)} className="flex w-full items-center justify-between rounded-xl bg-white px-3 py-2 text-left text-sm">
           <span><strong>{calendar.dateLabel(s.dayIndex)}</strong> · {s.role}<small className="block text-slate-600">{s.start} – {s.end}</small></span><ChevronRight size={16}/></button>)}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <QuickTile icon={<Users className="w-5 h-5 text-[#0D9488]" />} label="Open shifts" onClick={onOpenOpenShifts} />
-        <QuickTile icon={<Briefcase className="w-5 h-5 text-[#0D9488]" />} label="Request time off" onClick={() => setTimeOffOpen(true)} />
-      </div>
-
-      {timeOffOpen && <RequestTimeOffModal employeeId={me.id} onClose={() => setTimeOffOpen(false)} />}
+      <button onClick={onOpenOpenShifts} className="flex w-full items-center gap-3 rounded-2xl border border-slate-100 bg-white p-3 text-left text-sm font-bold shadow-sm hover:border-teal-200">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Users size={18}/></span>
+        Open shifts <ChevronRight className="ml-auto text-slate-400" size={16}/>
+      </button>
     </div>
   );
 };
@@ -351,9 +360,7 @@ function displayHour(hour: number) {
 }
 
 const ProfileScreen: React.FC<{ me: StaffMember; onBack: () => void }> = ({ me, onBack }) => {
-  const { timeOff, publishedShifts: shifts, calendar } = useStaffHub();
-  const [timeOffOpen, setTimeOffOpen] = React.useState(false);
-  const myTimeOff = timeOff.filter((t) => t.employeeId === me.id);
+  const { publishedShifts: shifts } = useStaffHub();
   const scheduledHours = shifts.filter((s) => s.employeeId === me.id).reduce((a, s) => a + s.hours, 0);
   const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -402,21 +409,9 @@ const ProfileScreen: React.FC<{ me: StaffMember; onBack: () => void }> = ({ me, 
         ))}
       </div>
 
-      <div className="flex items-center justify-between mb-2">
-        <div className="text-[11px] font-black uppercase tracking-[0.2em] text-[#0D9488]">TIME OFF</div>
-        <button onClick={() => setTimeOffOpen(true)} className="text-xs font-bold text-[#0D9488]">Request</button>
+      <div className="border-t border-slate-200 pt-4">
+        <SignOutButton className="min-h-11 w-full border border-slate-200 bg-white text-slate-700"/>
       </div>
-      <div className="space-y-2">
-        {myTimeOff.length === 0 && <div className="text-xs text-slate-400">No requests on file.</div>}
-        {myTimeOff.map((t) => (
-          <div key={t.id} className="rounded-xl bg-white border border-slate-100 p-3 flex items-center justify-between text-sm">
-            <span className="text-charcoal">{t.kind} · {t.dayIndices.map(calendar.dateLabel).join(', ')}{t.reason && <small className="block text-slate-600">{t.reason}</small>}{t.reviewNote && <small className="block text-slate-600">Manager note · {t.reviewNote}</small>}</span>
-            <span className={`text-[11px] font-bold ${t.status === 'Approved' ? 'text-emerald-600' : t.status === 'Rejected' ? 'text-red-500' : 'text-amber-600'}`}>{t.status}</span>
-          </div>
-        ))}
-      </div>
-
-      {timeOffOpen && <RequestTimeOffModal employeeId={me.id} onClose={() => setTimeOffOpen(false)} />}
     </div>
   );
 };
@@ -424,65 +419,6 @@ const ProfileScreen: React.FC<{ me: StaffMember; onBack: () => void }> = ({ me, 
 // ============================================================
 // Reusable bits
 // ============================================================
-
-const RequestTimeOffModal: React.FC<{ employeeId: string; onClose: () => void }> = ({ employeeId, onClose }) => {
-  const { addTimeOffRequest, calendar, notify } = useStaffHub();
-  const [kind, setKind] = React.useState<'PTO' | 'Unpaid'>('PTO');
-  const [days, setDays] = React.useState<number[]>([]);
-  const [reason, setReason] = React.useState('');
-
-  const toggleDay = (d: number) => setDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
-
-  return (
-    <CenterModalShell onClose={onClose} widthClass="max-w-sm" ariaLabel="Request time off">
-      <div className="flex items-start justify-between mb-4">
-        <h3 className="font-display font-black text-2xl tracking-tight text-charcoal">Request time off</h3>
-        <CloseBtn onClick={onClose} />
-      </div>
-      <div className="space-y-4">
-        <Field label="Type">
-          <Select value={kind} onChange={(v) => setKind(v as 'PTO' | 'Unpaid')}>
-            <option value="PTO">PTO</option>
-            <option value="Unpaid">Unpaid</option>
-          </Select>
-        </Field>
-        <Field label={"Days · " + calendar.weekLabel}>
-          <div className="flex flex-wrap gap-1.5">
-            {WEEK_DAYS.map((d, i) => (
-              <button
-                key={d} aria-pressed={days.includes(i)} aria-label={calendar.dateLabel(i)}
-                onClick={() => toggleDay(i)}
-                className={`h-9 px-3 rounded-full text-xs font-bold border ${days.includes(i) ? 'bg-[#0D9488] text-white border-[#0D9488]' : 'bg-white text-slate-500 border-slate-200'}`}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <Field label="Reason">
-          <TextArea value={reason} onChange={setReason} rows={3} placeholder="Let your manager know why…" />
-        </Field>
-      </div>
-      <div className="mt-6 flex items-center justify-end gap-3">
-        <button onClick={onClose} className="h-11 px-5 rounded-full text-charcoal font-bold text-sm hover:bg-slate-100">Cancel</button>
-        <button
-          disabled={days.length === 0}
-          onClick={async () => { if (await addTimeOffRequest({ employeeId, dayIndices: days, kind, reason: reason.trim() })) { notify('Time-off request submitted.'); onClose(); } }}
-          className={`h-11 px-6 rounded-full font-bold text-sm shadow-sm ${days.length ? 'bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white hover:opacity-95' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
-        >
-          Submit request
-        </button>
-      </div>
-    </CenterModalShell>
-  );
-};
-
-const QuickTile: React.FC<{ icon: React.ReactNode; label: string; onClick?: () => void }> = ({ icon, label, onClick }) => (
-  <button onClick={onClick} className="rounded-2xl bg-white border border-slate-100 shadow-sm p-3 flex flex-col items-center gap-1.5 hover:border-[#0D9488]/30">
-    <div className="w-9 h-9 rounded-xl bg-[#0D9488]/5 flex items-center justify-center">{icon}</div>
-    <div className="text-[11px] font-bold text-charcoal text-center leading-tight">{label}</div>
-  </button>
-);
 
 const DetailRow: React.FC<{ icon: React.ReactNode; label: string; value: string }> = ({ icon, label, value }) => (
   <li className="flex items-start gap-3 py-3 px-2">

@@ -1288,41 +1288,5 @@
         "mc"
       ]
     }
-  ],
-  "INITIAL_TIME_OFF": [
-    {
-      "id": "to-1",
-      "employeeId": "nc",
-      "dayIndices": [
-        4,
-        5
-      ],
-      "kind": "PTO",
-      "reason": "Family wedding — out of town.",
-      "submittedAt": "Jul 12",
-      "status": "Pending"
-    },
-    {
-      "id": "to-2",
-      "employeeId": "db",
-      "dayIndices": [
-        2
-      ],
-      "kind": "Unpaid",
-      "reason": "Personal appointment.",
-      "submittedAt": "Jul 10",
-      "status": "Pending"
-    },
-    {
-      "id": "to-3",
-      "employeeId": "mr",
-      "dayIndices": [
-        3
-      ],
-      "kind": "PTO",
-      "reason": "Certification recert exam.",
-      "submittedAt": "Jul 08",
-      "status": "Approved"
-    }
   ]
 }

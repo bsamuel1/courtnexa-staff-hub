@@ -3,11 +3,11 @@ import { ApiError, request, type Session } from '../../api';
 import { calendar } from './calendar';
 import type { CandidateScore, ShiftChange } from './helpers';
 import type { Acknowledgement, ActivityEntry, ChecklistInstance, ChecklistTemplate, Department,
-  ScheduleTemplate, Shift, StaffMember, Task, TaskNotification, TaskWrite, TaskState, TimeOffRequest, TimeOffStatus } from './types';
+  ScheduleTemplate, Shift, StaffMember, Task, TaskNotification, TaskWrite, TaskState } from './types';
 
 type HubState = {
   week: string; revision: number; staff: StaffMember[]; shifts: Shift[]; publishedShifts: Shift[];
-  scheduleStatus: 'Published' | 'Draft'; tasks: Task[]; timeOff: TimeOffRequest[];
+  scheduleStatus: 'Published' | 'Draft'; tasks: Task[];
   publishDiff: ShiftChange[]; recommendations: Record<string,CandidateScore[]>;
   acknowledgements: Acknowledgement[]; taskNotifications: TaskNotification[];
   checklistTemplates: ChecklistTemplate[]; checklistInstances: ChecklistInstance[];
@@ -34,9 +34,7 @@ function actions(send: Command) {
     unpublishSchedule: () => send('unpublishSchedule',{}),
     saveScheduleTemplate: (name: string) => send('saveScheduleTemplate',{name}),
     applyScheduleTemplate: (templateId: string) => send('applyScheduleTemplate',{templateId}),
-    addTimeOffRequest: (req: Pick<TimeOffRequest,'employeeId'|'kind'|'dayIndices'|'reason'>) => send('addTimeOffRequest',{req}),
     respondAcknowledgement: (id: string, next: 'Acknowledged' | 'Cannot work') => send('respondAcknowledgement',{id,next}),
-    decideTimeOff: (id: string,next: TimeOffStatus,note?: string) => send('decideTimeOff',{id,next,note}),
     addTask: (task: TaskWrite) => send('addTask',{task}),
     updateTask: (id: string,patch: Partial<TaskWrite>) => send('updateTask',{id,patch}),
     markTaskNotificationRead: (id: string) => send('markTaskNotificationRead',{id}),
