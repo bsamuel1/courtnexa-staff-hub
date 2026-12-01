@@ -8,7 +8,7 @@ from django.contrib.auth.views import LoginView, PasswordResetConfirmView
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -54,7 +54,14 @@ def ready(request):
 @login_required
 @never_cache
 @ensure_csrf_cookie
-def shell(request):
+def shell(request, employee_only=False):
+    actor = active_staff(request)
+    if not actor:
+        raise PermissionDenied("This account needs an active staff membership.")
+    if employee_only and actor.manages_hub:
+        raise PermissionDenied("This app is for Staff and Trainer accounts.")
+    if not employee_only and not actor.manages_hub:
+        return redirect("employee-app")
     index = settings.DIST_DIR / "index.html"
     if not index.is_file():
         return HttpResponse("Build the frontend with npm ci and npm run build in the frontend directory.", status=503)

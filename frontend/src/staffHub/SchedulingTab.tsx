@@ -1,23 +1,23 @@
 import React from 'react';
 import { request } from '../api';
 import {
-  Plus, Search, ChevronLeft, ChevronRight, CalendarDays, MoreHorizontal, X, Copy, AlertTriangle, Save,
-  ChevronDown, ChevronUp, FileText, CalendarOff, Repeat2, Check, ArrowRightLeft, GripVertical, CheckSquare,
+  Plus, Search, ChevronLeft, ChevronRight, CalendarDays, X, Copy, AlertTriangle, Save,
+  ChevronDown, ChevronUp, FileText, CalendarOff, Repeat2, Check, GripVertical, CheckSquare,
   Square, Trash2, Sparkles, ListChecks, LayoutTemplate, UserPlus, Users, Flag,
 } from 'lucide-react';
 import { useStaffHub } from './data/StaffHubContext';
-import type { Department, Shift, ShiftStatus, TimeOffStatus, TradeRequest, TradeStatus } from './data/types';
+import type { Department, Shift, ShiftStatus, TimeOffStatus } from './data/types';
 import {
   dayAt, AREAS_BY_DEPT, CLUB_LOCATION, DEPARTMENTS, ROLES_BY_DEPT, WEEK_DAYS,
 } from './data/calendar';
-import { nextId, timeToHour, toDow, type CandidateScore } from './data/helpers';
+import { nextId, timeToHour, type CandidateScore } from './data/helpers';
 import {
   Avatar, CenterModalShell, CloseBtn, Field, HeaderChipBtn, IconBtn, FilterChip, ModalShell, Select, SlideoutShell, TextArea, TextInput,
 } from './shared/ui';
 
 type ViewMode = 'Week' | 'Day';
 type Filter = 'All staff' | 'Working' | 'Coverage gaps' | 'Conflicts';
-type PanelKind = 'timeoff' | 'trades' | 'templates' | null;
+type PanelKind = 'timeoff' | 'templates' | null;
 
 const SchedulingTab: React.FC<{
   onOpenStaff: (id: string) => void;
@@ -27,11 +27,11 @@ const SchedulingTab: React.FC<{
   const { calendar } = useStaffHub();
   const { dateLabel } = calendar;
   const {
-    week, setWeek, notify, shifts, staff, timeOff, trades, scheduleStatus,
+    week, setWeek, notify, shifts, staff, timeOff, scheduleStatus,
     upsertShift, deleteShift, moveShiftToCell, swapShiftEmployees, duplicateShift,
     bulkUpdateShifts, bulkDeleteShifts, copyShiftsToDay, copyDepartmentToDepartment,
     getPublishDiff, publishSchedule, saveScheduleTemplate, applyScheduleTemplate,
-    decideTimeOff, proposeTrade, decideTrade, approveTrade,
+    decideTimeOff,
     assignStaffToOpenShift,
   } = useStaffHub();
 
@@ -47,7 +47,6 @@ const SchedulingTab: React.FC<{
   const [filter, setFilter] = React.useState<Filter>('All staff');
   const [addOpen, setAddOpen] = React.useState<{ dayIndex: number; department?: Department; employeeId?: string; editing?: Shift } | null>(null);
   const [panel, setPanel] = React.useState<PanelKind>(null);
-  const [tradePropose, setTradePropose] = React.useState<Shift | null>(null);
   const [selectMode, setSelectMode] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [copyModal, setCopyModal] = React.useState<'day' | 'department' | 'selected' | null>(null);
@@ -64,7 +63,6 @@ const SchedulingTab: React.FC<{
   }, [shifts]);
 
   const pendingTimeOffCount = timeOff.filter((t) => t.status === 'Pending').length;
-  const openTradeCount = trades.filter((t) => t.status === 'Pending' || t.status === 'Accepted').length;
   const pendingDiffCount = getPublishDiff().length;
 
   const unscheduledStaff = staff.filter((s) => s.active && !shifts.some((sh) => sh.employeeId === s.id));
@@ -117,9 +115,6 @@ const SchedulingTab: React.FC<{
           <div className="flex items-center gap-3 flex-wrap justify-end">
             <HeaderChipBtn onClick={() => setPanel('timeoff')} icon={<CalendarOff className="w-4 h-4" />} count={pendingTimeOffCount} tone="amber">
               Time off
-            </HeaderChipBtn>
-            <HeaderChipBtn onClick={() => setPanel('trades')} icon={<Repeat2 className="w-4 h-4" />} count={openTradeCount} tone="teal">
-              Trades
             </HeaderChipBtn>
             <button
               onClick={() => setAddOpen({ dayIndex })}
@@ -316,7 +311,6 @@ const SchedulingTab: React.FC<{
           onEdit={() => {setDetailShiftId(null);setAddOpen({dayIndex: detailShift.dayIndex, editing:detailShift});}}
           onDelete={(id) => { deleteShift(id); setDetailShiftId(null); }}
           onDuplicate={(s) => { duplicateShift(s); setDetailShiftId(null); }}
-          onPropose={(s) => { setDetailShiftId(null); setTradePropose(s); }}
           onOpenStaff={(id) => { onOpenStaff(id); }}
           onAssign={(staffId) => assignStaffToOpenShift(detailShift.id, staffId)}
         />
@@ -331,31 +325,11 @@ const SchedulingTab: React.FC<{
         />
       )}
 
-      {panel === 'trades' && (
-        <TradesPanel
-          trades={trades}
-          shifts={shifts}
-          onClose={() => setPanel(null)}
-          onDecision={(id, next) => decideTrade(id, next)}
-          onApprove={(t) => approveTrade(t)}
-          onOpenStaff={onOpenStaff}
-        />
-      )}
-
       {panel === 'templates' && (
         <TemplatesPanel
           onClose={() => setPanel(null)}
           onSave={saveScheduleTemplate}
           onApply={applyScheduleTemplate}
-        />
-      )}
-
-      {tradePropose && (
-        <ProposeTradeModal
-          shift={tradePropose}
-          shifts={shifts}
-          onClose={() => setTradePropose(null)}
-          onSubmit={async (req) => { if(await proposeTrade(req)) {setTradePropose(null); setPanel('trades');} }}
         />
       )}
 
@@ -953,10 +927,9 @@ const ShiftDetailsSlideout: React.FC<{
   onEdit: () => void;
   onDelete: (id: string) => void;
   onDuplicate: (s: Shift) => void;
-  onPropose?: (s: Shift) => void;
   onOpenStaff: (id: string) => void;
   onAssign: (staffId: string) => void;
-}> = ({ shift, onClose, onEdit, onDelete, onDuplicate, onPropose, onOpenStaff, onAssign }) => {
+}> = ({ shift, onClose, onEdit, onDelete, onDuplicate, onOpenStaff, onAssign }) => {
   const { calendar } = useStaffHub();
   const { dateLabel } = calendar;
   const { staff, recommendations: byShift, checklistTemplates, checklistInstances, attachChecklistToShift, removeChecklistFromShift, toggleChecklistItem, flagChecklistIssue, createTaskFromChecklistIssue } = useStaffHub();
@@ -1124,11 +1097,6 @@ const ShiftDetailsSlideout: React.FC<{
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 mt-4 flex-wrap">
           <button onClick={() => onDelete(shift.id)} className="text-sm font-bold text-red-500 hover:text-red-600 whitespace-nowrap">Delete</button>
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            {onPropose && emp && (
-              <button onClick={() => onPropose(shift)} className="inline-flex items-center gap-2 h-11 px-4 rounded-full border border-slate-200 text-charcoal font-bold text-sm hover:bg-slate-50 whitespace-nowrap">
-                <Repeat2 className="w-4 h-4" /> Propose trade
-              </button>
-            )}
             <button onClick={() => onDuplicate(shift)} className="h-11 px-4 rounded-full border border-slate-200 text-charcoal font-bold text-sm hover:bg-slate-50 whitespace-nowrap">
               Duplicate shift
             </button>
@@ -1498,207 +1466,6 @@ const TimeOffPanel: React.FC<{
         )}
       </div>
     </SlideoutShell>
-  );
-};
-
-// ============================================================
-//  Shift-trade requests panel
-// ============================================================
-
-const TradesPanel: React.FC<{
-  trades: TradeRequest[];
-  shifts: Shift[];
-  onClose: () => void;
-  onDecision: (id: string, next: TradeStatus) => void;
-  onApprove: (t: TradeRequest) => void;
-  onOpenStaff: (id: string) => void;
-}> = ({ trades, shifts, onClose, onDecision, onApprove, onOpenStaff }) => {
-  const { staff } = useStaffHub();
-  const open = trades.filter((t) => t.status === 'Pending' || t.status === 'Accepted');
-  const closed = trades.filter((t) => t.status === 'Declined' || t.status === 'Approved');
-  return (
-    <SlideoutShell onClose={onClose} widthClass="max-w-[560px]" ariaLabel="Shift trades">
-      <div className="p-6">
-        <div className="flex items-start justify-between mb-1">
-          <div>
-            <div className="text-[11px] font-black tracking-widest text-[#0D9488]">SHIFT TRADES</div>
-            <h3 className="font-display font-black text-3xl tracking-tight text-charcoal mt-1">Trades &amp; swaps</h3>
-            <p className="text-sm text-slate-500 mt-1">Employees propose, coworkers accept, and managers give the final sign-off.</p>
-          </div>
-          <CloseBtn onClick={onClose} />
-        </div>
-
-        <div className="text-[11px] font-black tracking-widest text-slate-500 mt-6 mb-2">OPEN ({open.length})</div>
-        <div className="space-y-3">
-          {open.length === 0 && <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-sm text-slate-500 text-center">No trade requests waiting.</div>}
-          {open.map((t) => {
-            const from = shifts.find((s) => s.id === t.fromShiftId);
-            const to = t.toShiftId ? shifts.find((s) => s.id === t.toShiftId) : null;
-            const fromEmp = staff.find((e) => e.id === (t.fromEmployeeId ?? from?.employeeId));
-            const toEmp = staff.find((e) => e.id === t.toEmployeeId);
-            const kind = t.toShiftId ? 'Swap' : 'Give away';
-            return (
-              <div key={t.id} className="rounded-2xl border border-slate-200 p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[10px] font-black tracking-widest bg-[#0D9488]/10 text-[#0D9488] border border-[#0D9488]/20 px-2 py-0.5 rounded-full">{kind.toUpperCase()}</span>
-                  <span className="text-[11px] text-slate-500">Proposed {t.proposedAt}</span>
-                  {t.status === 'Accepted' && <span className="text-[10px] font-black tracking-widest bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">AWAITING APPROVAL</span>}
-                </div>
-
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                  <TradeSide label="From" name={fromEmp?.name} shift={from} onOpen={() => fromEmp && onOpenStaff(fromEmp.id)} />
-                  <ArrowRightLeft className="w-5 h-5 text-slate-400" />
-                  <TradeSide label={to ? 'For' : 'Covered by'} name={toEmp?.name} shift={to ?? undefined} placeholder={!to ? 'Open pickup' : undefined} onOpen={() => toEmp && onOpenStaff(toEmp.id)} />
-                </div>
-
-                {t.message && <div className="mt-3 text-sm text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-100">&ldquo;{t.message}&rdquo;</div>}
-                {t.conflictReason && (
-                  <div className="mt-3 text-xs text-red-600 flex items-start gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> {t.conflictReason}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-end gap-2 mt-4">
-                  <button onClick={() => onDecision(t.id, 'Declined')} className="h-9 px-4 rounded-full border border-slate-200 text-charcoal font-bold text-xs hover:bg-slate-50">Decline</button>
-                  {t.status === 'Pending' && (
-                    <button onClick={() => onDecision(t.id, 'Accepted')} className="h-9 px-4 rounded-full border border-[#0D9488]/30 bg-[#0D9488]/10 text-[#0D9488] font-bold text-xs hover:bg-[#0D9488]/15">Mark accepted</button>
-                  )}
-                  <button
-                    onClick={() => onApprove(t)}
-                    disabled={!!t.conflictReason}
-                    className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-full font-bold text-xs shadow-sm ${t.conflictReason ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white hover:opacity-95'}`}
-                  >
-                    <Check className="w-3.5 h-3.5" /> Approve trade
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {closed.length > 0 && (
-          <>
-            <div className="text-[11px] font-black tracking-widest text-slate-500 mt-6 mb-2">HISTORY</div>
-            <div className="space-y-2">
-              {closed.map((t) => {
-                const from = shifts.find((s) => s.id === t.fromShiftId);
-                const fromEmp = staff.find((e) => e.id === (t.fromEmployeeId ?? from?.employeeId));
-                const toEmp = staff.find((e) => e.id === t.toEmployeeId);
-                const tone = t.status === 'Approved' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-red-600 bg-red-50 border-red-200';
-                return (
-                  <div key={t.id} className="rounded-xl border border-slate-100 p-3 flex items-center gap-3 text-sm">
-                    <div className="flex-1 truncate text-slate-600">
-                      <span className="font-bold text-charcoal">{fromEmp?.name}</span> → <span className="font-bold text-charcoal">{toEmp?.name}</span>
-                    </div>
-                    <span className={`text-[10px] font-black tracking-widest px-2 py-0.5 rounded-full border ${tone}`}>{t.status.toUpperCase()}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
-    </SlideoutShell>
-  );
-};
-
-const TradeSide: React.FC<{ label: string; name?: string; shift?: Shift; placeholder?: string; onOpen: () => void }> = ({ label, name, shift, placeholder, onOpen }) => {
-  const { calendar } = useStaffHub();
-  const { numbers } = calendar;
-  return (
-  <button onClick={onOpen} className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-left hover:border-[#0D9488]/30">
-    <div className="text-[10px] font-black tracking-widest text-slate-500 mb-1">{label.toUpperCase()}</div>
-    <div className="font-bold text-charcoal truncate">{name ?? placeholder ?? 'Unassigned'}</div>
-    {shift && (
-      <div className="text-[11px] text-slate-500 mt-0.5">
-        {WEEK_DAYS[shift.dayIndex]} {numbers[shift.dayIndex]} · {shift.start}-{shift.end}
-        <div className="truncate">{shift.role} · {shift.area}</div>
-      </div>
-    )}
-  </button>
-  );
-};
-
-// ============================================================
-//  Propose trade modal
-// ============================================================
-
-const ProposeTradeModal: React.FC<{
-  shift: Shift;
-  shifts: Shift[];
-  onClose: () => void;
-  onSubmit: (req: Omit<TradeRequest, 'id' | 'status' | 'proposedAt'>) => void;
-}> = ({ shift, shifts, onClose, onSubmit }) => {
-  const { calendar } = useStaffHub();
-  const { numbers } = calendar;
-  const { staff } = useStaffHub();
-  const currentEmp = staff.find((e) => e.id === shift.employeeId);
-  const candidates = staff.filter((e) => e.active !== false && e.id !== shift.employeeId);
-  const [toEmployeeId, setToEmployeeId] = React.useState<string>(candidates[0]?.id ?? '');
-  const [toShiftId, setToShiftId] = React.useState<string>('');
-  const [message, setMessage] = React.useState('');
-
-  const theirShifts = shifts.filter((s) => s.employeeId === toEmployeeId && s.id !== shift.id);
-  const target = staff.find((e) => e.id === toEmployeeId);
-
-  const conflictPreview = React.useMemo(() => {
-    if (!target) return undefined;
-    const dow = toDow(shift.dayIndex);
-    const endH = timeToHour(shift.end);
-    const startH = timeToHour(shift.start);
-    const hit = target.unavailable?.find(
-      (u) => u.dayOfWeek === dow && ((u.afterHour !== undefined && endH > u.afterHour) || (u.beforeHour !== undefined && startH < u.beforeHour)),
-    );
-    return hit ? `${target.name.split(' ')[0]} is unavailable ${hit.reason.toLowerCase()}.` : undefined;
-  }, [target, shift]);
-
-  return (
-    <CenterModalShell onClose={onClose} widthClass="max-w-[520px]" ariaLabel="Propose shift trade">
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <div className="text-[11px] font-black tracking-widest text-[#0D9488]">SHIFT TRADE</div>
-          <h3 className="font-display font-black text-2xl tracking-tight text-charcoal mt-1">Propose a swap</h3>
-          <p className="text-sm text-slate-500 mt-1">{currentEmp?.name} · {WEEK_DAYS[shift.dayIndex]} {numbers[shift.dayIndex]} · {shift.start}-{shift.end}</p>
-        </div>
-        <CloseBtn onClick={onClose} />
-      </div>
-
-      <label className="block text-[11px] font-black tracking-widest text-slate-500 mb-1">TRADE WITH</label>
-      <select value={toEmployeeId} onChange={(e) => { setToEmployeeId(e.target.value); setToShiftId(''); }} className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-sm mb-4">
-        {candidates.map((e) => <option key={e.id} value={e.id}>{e.name} · {e.jobTitle}</option>)}
-      </select>
-
-      <label className="block text-[11px] font-black tracking-widest text-slate-500 mb-1">THEIR SHIFT (OPTIONAL)</label>
-      <select value={toShiftId} onChange={(e) => setToShiftId(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-sm mb-1">
-        <option value="">Give away — no return shift</option>
-        {theirShifts.map((s) => <option key={s.id} value={s.id}>{WEEK_DAYS[s.dayIndex]} {numbers[s.dayIndex]} · {s.start}-{s.end} · {s.role}</option>)}
-      </select>
-      <p className="text-[11px] text-slate-500 mb-4">Leave empty to offer the shift for pickup without trading one back.</p>
-
-      <label className="block text-[11px] font-black tracking-widest text-slate-500 mb-1">MESSAGE</label>
-      <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} placeholder="Add a quick note for the person you're trading with…" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm mb-4" />
-
-      {conflictPreview && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-3 mb-4 text-xs text-red-700 flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-          <div>
-            <div className="font-bold mb-0.5">Heads up — a manager will see this conflict</div>
-            {conflictPreview} You can still propose the trade, but it can&rsquo;t be approved until the conflict is resolved.
-          </div>
-        </div>
-      )}
-
-      <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-        <button onClick={onClose} className="h-11 px-5 rounded-full border border-slate-200 text-charcoal font-bold text-sm hover:bg-slate-50">Cancel</button>
-        <button
-          disabled={!toEmployeeId}
-          onClick={() => onSubmit({ fromShiftId: shift.id, toShiftId: toShiftId || null, toEmployeeId, message: message || undefined, conflictReason: conflictPreview })}
-          className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white font-bold text-sm shadow-sm hover:opacity-95"
-        >
-          <Repeat2 className="w-4 h-4" /> Send request
-        </button>
-      </div>
-    </CenterModalShell>
   );
 };
 

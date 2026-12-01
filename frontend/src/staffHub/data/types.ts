@@ -121,20 +121,6 @@ export type TimeOffRequest = {
   reviewNote?: string;
 };
 
-export type TradeStatus = 'Pending' | 'Accepted' | 'Declined' | 'Approved';
-
-export type TradeRequest = {
-  id: string;
-  fromShiftId: string;
-  fromEmployeeId?: string;
-  toShiftId: string | null;
-  toEmployeeId: string;
-  proposedAt: string;
-  status: TradeStatus;
-  message?: string;
-  conflictReason?: string;
-};
-
 export type AckStatus = 'Superseded' | 'Pending' | 'Acknowledged' | 'Cannot work';
 
 export type Acknowledgement = {
@@ -180,7 +166,6 @@ export type ScheduleTemplate = {
 export type ActivityEntity =
   | { type: 'task'; id: string }
   | { type: 'shift'; id: string }
-  | { type: 'trade'; id: string }
   | { type: 'timeoff'; id: string }
   | { type: 'checklist'; id: string }
   | { type: 'staff'; id: string };

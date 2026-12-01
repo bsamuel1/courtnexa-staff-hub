@@ -28,7 +28,7 @@ def staff_record(member, actor, manager):
     info = {"id": member.pk, "name": member.name, "role": member.role,
             "department": member.department, "avatarTone": member.avatar_tone,
             "active": member.active, "jobTitle": member.job_title}
-    # Employees can select a colleague for a trade without access to their HR profile.
+    # Shared tasks identify co-assignees by their public work details.
     if not manager and member.pk != actor.pk:
         return info
     info.update({key: getattr(member, field) for key, field in FIELDS.items()})

@@ -90,7 +90,7 @@ export default function TasksTab({onOpenStaff, focusTaskId, onFocusHandled}: Pro
   return <>
     <section className="rounded-3xl border border-slate-100 bg-white p-4 shadow-sm sm:p-6">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <h2 className="font-display text-3xl font-black tracking-tight text-charcoal">Tasks</h2>
+        <h2 className="font-display text-3xl font-black tracking-tight text-charcoal">{session.manager ? 'Tasks' : 'My tasks'}</h2>
         {session.manager && <button className={primaryButton} onClick={() => setEditorId('new')}>
           <Plus size={16}/> New task
         </button>}

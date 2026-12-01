@@ -1,18 +1,20 @@
 # Integrating the Staff Hub
 
-This reference application operates one club per database. Managers and admins use the club workspace. Staff and trainers use the personal task list and assignment notifications. The Django API also exposes employee-scoped reads and commands for a live staff client. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions.
+This reference application operates one club per database. Managers and admins use the club workspace at `/`. Staff and trainers use the staff app at `/employee/` for their published schedules, open shifts, leave requests, shared tasks, checklists and notifications. Both workspaces use the same Django API. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions.
 
 ## Where responsibilities live
 
 | Package | Owns | Live integration point |
 | --- | --- | --- |
 | `core` | Signed-in employee, staff directory, invitations, access checks, manager notes, revision and activity | Map the authenticated user to an active club staff membership. Replace role/department choices with club definitions. |
-| `scheduling` | Dated shifts, draft and published views, recurring instances, time off, trades, claims, acknowledgements and schedule templates | Map external staff and shift IDs. Preserve publication and assignment changes as atomic operations. |
+| `scheduling` | Dated shifts, draft and published views, recurring instances, time off, open-shift claims, acknowledgements and schedule templates | Map external staff and shift IDs. Preserve publication and assignment changes as atomic operations. |
 | `operations` | Shared tasks, assignee memberships, personal task notifications, checklist templates and per-shift item snapshots | Map assignees to club staff and keep completion on the shared task. |
 | `frontend/src/staffHub/data/StaffHubContext.tsx` | Shared frontend state, command submission, revision conflicts and refresh | Keep the response fields stable or translate in this adapter. |
 | `core/views.py` | Session, authorized state projection, command gateway and error mapping | Bind HTTP to the live identity and club context. |
 
-A staff record has a stable string identifier and an optional link to a Django auth user. Active Admin and Manager users open the manager workspace. Staff and Trainer accounts open their own tasks and assignment notifications and use the employee-scoped API. A manager can request the employee projection for their own account with `view=employee`. Only Admin can grant Admin or change an Admin profile. Employee responses include colleague names and basic work details for a trade picker. Contact information, private notes, invite links and scheduling recommendations require the appropriate scope.
+A staff record has a stable string identifier and an optional link to a Django auth user. On sign-in, Django resolves the active membership and routes Staff and Trainer accounts from `/` to `/employee/`. The staff app route requires one of those two roles. Manager and Admin accounts use `/`. At the API layer, a manager may request `view=employee` to see the narrower projection for their own identity. The browser role check still applies to `/employee/`.
+
+In the manager header, **Invite Staff** creates an account and opens its profile. The manager copies the expiring enrollment link and shares it with the invitee, who sets their password. Only an Admin can grant Admin or change an Admin profile. Private manager notes, other people's contact information, invitation links and scheduling recommendations require manager permissions within the relevant scope.
 
 ## HTTP contract
 
@@ -20,6 +22,8 @@ The browser uses same-origin Django sessions. Read the `csrftoken` cookie and in
 
 | Method and path | Request | Result |
 | --- | --- | --- |
+| GET `/` | Signed-in account | Manager workspace for Admin/Manager, redirect to `/employee/` for Staff/Trainer |
+| GET `/employee/` | Active Staff or Trainer account | Staff workspace for the signed-in person |
 | GET `/api/v1/session/` | Current session | `authenticated`, `staffId`, `name`, `manager`, `timeZone` |
 | GET `/api/v1/revision/` | Current session | Current club revision, used to refresh visible lists after another person makes a change |
 | GET `/api/v1/hub/` | Optional `week` and `view=manager\|employee` | `week`, `revision`, roster, authorized schedule and operations collections |
@@ -48,13 +52,14 @@ Use the revision from the current snapshot. The command, audit entry and revisio
 | Workflow | Commands |
 | --- | --- |
 | Directory | `addStaff`, `updateStaff`, `addManagerNote` |
-| Scheduling | `upsertShift`, `deleteShift`, `moveShiftToCell`, `swapShiftEmployees`, `duplicateShift`, `bulkUpdateShifts`, `bulkDeleteShifts`, `copyShiftsToDay`, `copyDepartmentToDepartment`, `assignStaffToOpenShift` |
-| Publication and reuse | `saveScheduleTemplate`, `applyScheduleTemplate`, `publishSchedule`, `unpublishSchedule`, `respondAcknowledgement` |
-| Leave and trades | `addTimeOffRequest`, `decideTimeOff`, `proposeTrade`, `decideTrade`, `approveTrade` |
+| Draft scheduling (manager) | `upsertShift`, `deleteShift`, `moveShiftToCell`, `swapShiftEmployees`, `duplicateShift`, `bulkUpdateShifts`, `bulkDeleteShifts`, `copyShiftsToDay`, `copyDepartmentToDepartment` |
+| Publication and reuse (manager) | `saveScheduleTemplate`, `applyScheduleTemplate`, `publishSchedule`, `unpublishSchedule` |
+| Open shifts and confirmations | `assignStaffToOpenShift` for manager assignment or employee self-claim, `respondAcknowledgement` for the assigned person's decision |
+| Leave | `addTimeOffRequest` for a new request, `decideTimeOff` for a manager decision |
 | Tasks | `addTask`, `updateTask`, `setTaskState`, `markTaskNotificationRead` |
 | Checklists | `addChecklistTemplate`, `updateChecklistTemplate`, `deleteChecklistTemplate`, `attachChecklistToShift`, `removeChecklistFromShift`, `toggleChecklistItem`, `flagChecklistIssue`, `createTaskFromChecklistIssue` |
 
-The manager UI calls these endpoints through `frontend/src/staffHub/data/StaffHubContext.tsx`. A staff client can fetch `GET /api/v1/hub/?view=employee` and submit commands with the returned revision and its own session. The scoped response contains published assignments, open shifts, leave and trade requests, acknowledgements and assigned work. To respond to a schedule change, send `respondAcknowledgement` with `{"id": "<acknowledgement ID>", "next": "Acknowledged"}` or `"Cannot work"` as the response. Domain command handlers validate the payload and enforce ownership. The cross-role workflow tests exercise staff actions over HTTP. [Workflow tests](../operations/test_integration.py)
+The staff app can fetch `GET /api/v1/hub/?view=employee` and submit commands with the returned revision and its own session. This projection includes the employee's published assignments and checklists, published open shifts, personal leave requests, acknowledgements, assigned tasks and task notifications. To confirm a schedule change, send `respondAcknowledgement` with `{"id": "<acknowledgement ID>", "next": "Acknowledged"}`. Use `"Cannot work"` to release the published assignment for coverage. Domain command handlers validate the payload and enforce ownership. The cross-role workflow tests exercise staff actions over HTTP. [Workflow tests](../operations/test_integration.py)
 
 ## Task assignments and completion
 

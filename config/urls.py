@@ -15,5 +15,6 @@ urlpatterns = [
     path("accounts/activate/<uidb64>/<token>/", views.Activate.as_view(), name="activate"),
     path("accounts/ready/", views.ready, name="ready"),
     path("", views.shell),
+    path("employee/", views.shell, {"employee_only": True}, name="employee-app"),
     path("demo/staff-hub", RedirectView.as_view(url="/")),
 ]

@@ -148,31 +148,20 @@ class SchedulingWorkflowTests(TestCase):
             self.apply("assignStaffToOpenShift", {"shiftId": "open", "staffId": self.lee.pk}, self.lee)
         self.assertEqual(PublishedShift.objects.get(pk="open").employee_id, self.alex.pk)
 
-    def test_trade_ownership_acceptance_and_manager_approval(self):
+    def test_cannot_work_releases_a_published_assignment_for_another_employee(self):
         self.shift("a", self.alex)
-        self.shift("b", self.lee, dayIndex=1)
         self.apply("publishSchedule")
-        offer = {"fromShiftId": "a", "toShiftId": "b", "toEmployeeId": self.lee.pk}
-        trade = self.apply("proposeTrade", {"req": offer}, self.alex)
-        with self.assertRaises(PermissionDenied):
-            self.apply("decideTrade", {"id": trade, "next": "Accepted"}, self.alex)
-        self.apply("decideTrade", {"id": trade, "next": "Accepted"}, self.lee)
-        with self.assertRaises(PermissionDenied):
-            self.apply("approveTrade", {"t": {"id": trade}}, self.lee)
-        self.apply("approveTrade", {"t": {"id": trade, "toEmployeeId": self.manager.pk}})
-        self.assertEqual(Shift.objects.get(pk="a").employee_id, self.lee.pk)
-        self.assertEqual(PublishedShift.objects.get(pk="a").employee_id, self.alex.pk)
-        self.apply("publishSchedule")
-        self.assertEqual(PublishedShift.objects.get(pk="a").employee_id, self.lee.pk)
+        ack = Acknowledgement.objects.get(shift_id="a", employee=self.alex)
+        self.apply("respondAcknowledgement", {"id": ack.pk, "next": "Cannot work"}, self.alex)
+        self.assertEqual(self.snapshot(self.lee)["shifts"][0]["status"], "Open")
+        self.apply("assignStaffToOpenShift", {"shiftId": "a", "staffId": self.lee.pk}, self.lee)
+        self.assertFalse(self.snapshot(self.alex)["shifts"])
+        self.assertEqual(self.snapshot(self.lee)["shifts"][0]["employeeId"], self.lee.pk)
+        self.assertEqual(Shift.objects.get(pk="a").employee, self.lee)
 
-    def test_modified_trade_and_unpublished_claim_are_rejected(self):
-        record = self.shift("a", self.alex)
+    def test_open_claim_rejects_unpublished_edits(self):
         open_shift = self.shift("open", dayIndex=1)
         self.apply("publishSchedule")
-        trade = self.apply("proposeTrade", {"req": {"fromShiftId": "a", "toEmployeeId": self.lee.pk}}, self.alex)
-        self.apply("upsertShift", {"s": {**record, "start": "10:00"}})
-        with self.assertRaisesMessage(ValidationError, "changed"):
-            self.apply("approveTrade", {"t": {"id": trade}})
         self.apply("upsertShift", {"s": {**open_shift, "start": "10:00"}})
         with self.assertRaisesMessage(ValidationError, "pending edits"):
             self.apply("assignStaffToOpenShift", {"shiftId": "open", "staffId": self.lee.pk}, self.lee)
@@ -203,6 +192,6 @@ class SchedulingWorkflowTests(TestCase):
         self.apply("publishSchedule")
         me = self.snapshot(self.alex)
         self.assertEqual([row["id"] for row in me["shifts"]], ["a"])
-        self.assertEqual([row["id"] for row in me["tradeCandidates"]], ["b"])
-        self.assertNotIn("cost", me["tradeCandidates"][0])
+        self.assertEqual([row["id"] for row in me["publishedShifts"]], ["a"])
+        self.assertFalse(me["recommendations"])
         self.assertEqual(me["shifts"][0]["cost"], 0)

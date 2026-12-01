@@ -1,3 +1,6 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 
@@ -37,10 +40,19 @@ class HubApiTests(TestCase):
         self.assertEqual(self.send("addManagerNote", {"staffId": self.admin.pk, "note": "Hello"}).status_code, 403)
         self.assertFalse(ManagerNote.objects.exists())
 
-    def test_manager_bookmark_and_retired_employee_routes(self):
-        self.sign_in(self.admin)
-        self.assertRedirects(self.client.get("/demo/staff-hub"), "/", fetch_redirect_response=False)
-        for path in ("/employee/", "/demo/staff-hub/employee", "/demo/staff-hub/employee/"):
+    def test_role_specific_app_entry_points(self):
+        self.assertRedirects(self.client.get("/employee/"), "/accounts/login/?next=/employee/", fetch_redirect_response=False)
+        with TemporaryDirectory() as dist, self.settings(DIST_DIR=Path(dist)):
+            (Path(dist) / "index.html").write_text("<html>Hub</html>")
+            self.sign_in(self.admin)
+            self.assertContains(self.client.get("/"), "Hub")
+            self.assertEqual(self.client.get("/employee/").status_code, 403)
+            self.assertRedirects(self.client.get("/demo/staff-hub"), "/", fetch_redirect_response=False)
+            for person in (self.employee, self.person("coach", "Trainer")):
+                self.sign_in(person)
+                self.assertRedirects(self.client.get("/"), "/employee/", fetch_redirect_response=False)
+                self.assertContains(self.client.get("/employee/"), "Hub")
+        for path in ("/demo/staff-hub/employee", "/demo/staff-hub/employee/"):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 404)
 

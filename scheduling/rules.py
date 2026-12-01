@@ -1,4 +1,4 @@
-"""Scheduling policies shared by draft editing, claiming, trades and publication."""
+"""Scheduling policies shared by draft editing, claiming and publication."""
 
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -128,7 +128,7 @@ class WeekRules:
             for row in TimeOffDay.objects.filter(date__range=span(week), request__status="Approved").select_related("request")
         }
 
-    def conflict(self, shift, employee, excluded=()):
+    def conflict(self, shift, employee):
         if not employee:
             return ""
         if not employee.active:
@@ -146,8 +146,7 @@ class WeekRules:
                 or (before is not None and minutes(shift.start) < before * 60)):
                 return f"{employee.name} is unavailable: {window.get('reason') or 'blocked availability'}."
         for other in self.by_employee_day[(employee.pk, shift.date)]:
-            if (other.pk != shift.pk and other.pk not in excluded
-                and other.start < shift.end and other.end > shift.start):
+            if other.pk != shift.pk and other.start < shift.end and other.end > shift.start:
                 return f"{employee.name} has an overlapping shift."
         return ""
 
@@ -175,22 +174,3 @@ PUBLISHED_FIELDS = ("employeeId", "date", "start", "end", "location", "area", "d
 
 def different(a, b):
     return any(a.get(key) != b.get(key) for key in PUBLISHED_FIELDS)
-
-
-def offer_fields(data):
-    return {key: data.get(key) for key in ("employeeId", "date", "start", "end", "role", "location", "area")}
-
-
-def trade_conflict(trade, rules):
-    source, target = trade.source, trade.target
-    if not source.in_draft or source.employee_id != trade.proposer_id:
-        return "The offered shift was removed or reassigned."
-    if target and (not target.in_draft or target.employee_id != trade.recipient_id):
-        return "The requested shift was removed or reassigned."
-    for slot, item in (("from", source), ("to", target)):
-        if item and trade.offered.get(slot) and trade.offered[slot] != offer_fields(serialize_shift(item)):
-            return "A shift changed since this trade was proposed. Submit a new trade."
-    excluded = {source.pk, target.pk if target else None}
-    return rules.conflict(source, trade.recipient, excluded) or (
-        rules.conflict(target, trade.proposer, excluded) if target else ""
-    )

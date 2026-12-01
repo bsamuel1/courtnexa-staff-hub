@@ -3,8 +3,8 @@ from datetime import timedelta
 from django.utils import timezone
 
 from .editing import pattern
-from .models import Acknowledgement, PublishedShift, ScheduleTemplate, ScheduleWeek, Shift, TimeOff, TimeOffDay, Trade
-from .rules import offer_fields, serialize_shift, set_fields
+from .models import Acknowledgement, PublishedShift, ScheduleTemplate, ScheduleWeek, Shift, TimeOff, TimeOffDay
+from .rules import serialize_shift, set_fields
 
 
 def seed(data, week):
@@ -22,17 +22,6 @@ def seed(data, week):
                                       status=record["status"], reason=record["reason"], kind=record["kind"])
         TimeOffDay.objects.bulk_create([TimeOffDay(request=item, date=week + timedelta(days=day))
                                        for day in record["dayIndices"]])
-    for record in data["INITIAL_TRADES"]:
-        source = Shift.objects.get(pk=record["fromShiftId"])
-        target = Shift.objects.get(pk=record["toShiftId"]) if record.get("toShiftId") else None
-        offered = {"from": offer_fields(serialize_shift(source))}
-        if target:
-            offered["to"] = offer_fields(serialize_shift(target))
-        Trade.objects.create(
-            id=record["id"], week=week, source=source, proposer=source.employee, target=target,
-            recipient_id=record["toEmployeeId"], status=record["status"],
-            message=record.get("message", ""), offered=offered,
-        )
     for record in data["INITIAL_ACKS"]:
         Acknowledgement.objects.create(
             id=record["id"], week=week, employee_id=record["staffId"], shift_id=record["shiftId"],

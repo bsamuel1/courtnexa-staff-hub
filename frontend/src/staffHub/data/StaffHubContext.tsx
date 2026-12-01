@@ -3,11 +3,11 @@ import { ApiError, request, type Session } from '../../api';
 import { calendar } from './calendar';
 import type { CandidateScore, ShiftChange } from './helpers';
 import type { Acknowledgement, ActivityEntry, ChecklistInstance, ChecklistTemplate, Department,
-  ScheduleTemplate, Shift, StaffMember, Task, TaskNotification, TaskWrite, TaskState, TimeOffRequest, TimeOffStatus, TradeRequest, TradeStatus } from './types';
+  ScheduleTemplate, Shift, StaffMember, Task, TaskNotification, TaskWrite, TaskState, TimeOffRequest, TimeOffStatus } from './types';
 
 type HubState = {
   week: string; revision: number; staff: StaffMember[]; shifts: Shift[]; publishedShifts: Shift[];
-  scheduleStatus: 'Published' | 'Draft'; tasks: Task[]; timeOff: TimeOffRequest[]; trades: TradeRequest[];
+  scheduleStatus: 'Published' | 'Draft'; tasks: Task[]; timeOff: TimeOffRequest[];
   publishDiff: ShiftChange[]; recommendations: Record<string,CandidateScore[]>;
   acknowledgements: Acknowledgement[]; taskNotifications: TaskNotification[];
   checklistTemplates: ChecklistTemplate[]; checklistInstances: ChecklistInstance[];
@@ -34,10 +34,9 @@ function actions(send: Command) {
     unpublishSchedule: () => send('unpublishSchedule',{}),
     saveScheduleTemplate: (name: string) => send('saveScheduleTemplate',{name}),
     applyScheduleTemplate: (templateId: string) => send('applyScheduleTemplate',{templateId}),
+    addTimeOffRequest: (req: Pick<TimeOffRequest,'employeeId'|'kind'|'dayIndices'|'reason'>) => send('addTimeOffRequest',{req}),
+    respondAcknowledgement: (id: string, next: 'Acknowledged' | 'Cannot work') => send('respondAcknowledgement',{id,next}),
     decideTimeOff: (id: string,next: TimeOffStatus,note?: string) => send('decideTimeOff',{id,next,note}),
-    proposeTrade: (req: Omit<TradeRequest,'id'|'status'|'proposedAt'>) => send('proposeTrade',{req}),
-    decideTrade: (id: string,next: TradeStatus) => send('decideTrade',{id,next}),
-    approveTrade: (t: TradeRequest) => send('approveTrade',{t}),
     addTask: (task: TaskWrite) => send('addTask',{task}),
     updateTask: (id: string,patch: Partial<TaskWrite>) => send('updateTask',{id,patch}),
     markTaskNotificationRead: (id: string) => send('markTaskNotificationRead',{id}),
@@ -47,7 +46,7 @@ function actions(send: Command) {
     deleteChecklistTemplate: (id: string) => send('deleteChecklistTemplate',{id}),
     attachChecklistToShift: (shiftId: string,templateId: string) => send('attachChecklistToShift',{shiftId,templateId}),
     removeChecklistFromShift: (shiftId: string) => send('removeChecklistFromShift',{shiftId}),
-    toggleChecklistItem: (instanceId: string,itemId: string) => send('toggleChecklistItem',{instanceId,itemId}),
+    toggleChecklistItem: (instanceId: string,itemId: string,done?: boolean) => send('toggleChecklistItem',{instanceId,itemId,done}),
     flagChecklistIssue: (instanceId: string,itemId: string,issue: string) => send('flagChecklistIssue',{instanceId,itemId,issue}),
     createTaskFromChecklistIssue: (instanceId: string,itemId: string,assigneeIds: string[]) => send('createTaskFromChecklistIssue',{instanceId,itemId,assigneeIds}),
   };
@@ -161,7 +160,7 @@ export function StaffHubProvider({session,children}: {session: Session; children
   const setWeek = (week: string) => { if (week !== current.current?.week) void enqueue(async () => accept(await load(week))); };
 
   return <>
-    {notice && !error && !busy && <div role="status" className="fixed bottom-4 right-4 z-[140] rounded-xl bg-teal-900 px-4 py-2 text-sm text-white shadow-lg">{notice}</div>}
+    {notice && !error && !busy && <div role="status" className="pointer-events-none fixed bottom-4 right-4 z-[140] rounded-xl bg-teal-900 px-4 py-2 text-sm text-white shadow-lg">{notice}</div>}
     {error && <div role="alert" className="fixed top-3 left-1/2 z-[160] flex w-[min(94vw,42rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 shadow-lg">
       <span className="flex-1">{error}</span><button className="font-bold" onClick={() => {setError(''); void refresh(true);}}>Refresh</button>
       <button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}

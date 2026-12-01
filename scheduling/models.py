@@ -69,19 +69,6 @@ class TimeOffDay(models.Model):
         ]
 
 
-class Trade(models.Model):
-    id = models.CharField(max_length=100, primary_key=True, default=new_id)
-    week = models.DateField(db_index=True)
-    source = models.ForeignKey(Shift, related_name="outgoing_trades", on_delete=models.CASCADE)
-    target = models.ForeignKey(Shift, null=True, related_name="incoming_trades", on_delete=models.CASCADE)
-    proposer = models.ForeignKey("core.Staff", related_name="outgoing_trades", on_delete=models.PROTECT)
-    recipient = models.ForeignKey("core.Staff", related_name="incoming_trades", on_delete=models.PROTECT)
-    message = models.TextField(blank=True)
-    offered = models.JSONField(default=dict)
-    status = models.CharField(max_length=12, default="Pending")
-    proposed_at = models.DateTimeField(default=timezone.now)
-
-
 class Acknowledgement(models.Model):
     id = models.CharField(max_length=100, primary_key=True, default=new_id)
     week = models.DateField(db_index=True)

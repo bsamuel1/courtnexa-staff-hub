@@ -1,6 +1,6 @@
 # CourtNexa Staff Hub
 
-A standalone Django and React/TypeScript app for club operations. Managers land on Scheduling and can manage staff, tasks and checklists. Staff and trainers land on their own task list. The header bell shows personal task assignments and, for managers, team schedule confirmations. The initial workflows and sample roster come from the dashboard’s `/demo/staff-hub` feature in `bsamuel1/courtnexa-simple-page`, revision `a3ffa10af2535ac70739a046629e8cb45446db9e`.
+A standalone Django and React/TypeScript app for club operations. Managers and admins use the Staff Hub at `/` to schedule shifts, invite staff, assign tasks and manage checklists. Staff and trainers use the staff app at `/employee/` to see published shifts, respond to changes, claim open shifts, request time off and complete assigned work. Signing in at `/` routes each person to their workspace. The initial workflows and sample roster come from the dashboard’s `/demo/staff-hub` feature in `bsamuel1/courtnexa-simple-page`, revision `a3ffa10af2535ac70739a046629e8cb45446db9e`.
 
 ## Run locally
 
@@ -22,21 +22,21 @@ The seed command prints a generated password for the three synthetic accounts be
 
 | Demo sign-in | Account |
 | --- | --- |
-| Manager workspace | `sarah.johnson@courtnexa.com` |
-| Personal tasks and notifications | `emily.park@courtnexa.com`, `nina.clarke@courtnexa.com` |
+| Manager workspace at `/` (Admin) | `sarah.johnson@courtnexa.com` |
+| Staff app at `/employee/` (Staff) | `emily.park@courtnexa.com`, `nina.clarke@courtnexa.com` |
 
 SQLite stores data in `staffhub.sqlite3`. The seed populates an empty roster, preserves later edits on reruns, and anchors the example schedule to the current week in Calgary. Use `seed_demo --week YYYY-MM-DD` on an empty database to anchor a different week. The seeded schedule has an approved leave conflict for Mateo so developers can exercise the blocked publication flow.
 
-## Try the manager workflow
+## Try both roles
 
-1. Sign in as Sarah. In **Scheduling**, choose an empty future week. Add a Member Services shift assigned to Emily. Attach a checklist in the shift details.
-2. Review and publish the week. Open **Notifications** in the Staff Hub header to see the pending confirmation for Emily.
-3. Open **Tasks**. Create a facility follow-up, choose Emily and Nina as assignees and give it a due date of today.
-4. Open separate browser sessions for Emily and Nina. Both see the task under **Today** and an assignment notification in the bell. Have Emily check the task off. Both lists now show it under **Completed**.
+1. Sign in as Sarah. In **Scheduling**, choose an empty future week. Add a Member Services shift for Emily and a second open shift on a different day. Attach a checklist to Emily's shift and publish the week.
+2. In a separate browser session, sign in as Emily. The staff app opens at `/employee/`. In **Schedule**, select the same week, review the assigned shift and choose **Confirm change**. Check off a checklist item. Open **Open shifts** and select **Claim shift** for the second shift. Sarah can see Emily's response in **Notifications** and her claimed shift in **Scheduling**.
+3. In Sarah's workspace, open **Tasks** and create a facility follow-up. Assign it to Emily and Nina and set the due date to today. Both employees see it in their staff app and receive an assignment notification. When Emily completes the task, Nina also sees it under **Completed**.
+4. To try enrollment, select **Invite Staff** in the manager header, enter the new person's details and role, and create the invitation. Their profile opens immediately. Use **Copy link** and share the enrollment link privately. The invitee sets a password and signs in to the workspace for their role.
 
-The Django API also lets a live staff client fetch published shifts, acknowledge changes and claim open shifts. The seeded cross-role tests exercise these workflows with separate sessions. [Integration guide](docs/integration.md) · [Workflow tests](operations/test_integration.py)
+The staff app has four sections. **Schedule** includes **Request time off**. **Notifications** opens assignment notices and shift changes, **Tasks** shows assigned work, and **Profile** shows availability, preferred hours, certifications and the selected week's leave requests. Testing this workspace requires an active Staff or Trainer account.
 
-**Manage Staff** supports invitations, role and contact updates, activation status, profiles, and private manager notes. Open a newly invited person's profile to copy their expiring enrollment link and share it with them privately. The invitee sets their own password. Invitation delivery is manual in this reference app.
+Managers can open a person's profile from a shift or task to update contact details, availability and certifications, or to add a private manager note.
 
 ## Integrating with the live backend
 

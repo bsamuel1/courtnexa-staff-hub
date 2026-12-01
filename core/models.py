@@ -58,6 +58,6 @@ class Activity(models.Model):
 
 
 class HubRevision(models.Model):
-    # A single club-wide revision covers cross-week records such as PTO and trades.
+    # A single club-wide revision covers records that span weeks, including tasks.
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     value = models.PositiveBigIntegerField(default=0)

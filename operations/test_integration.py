@@ -101,22 +101,17 @@ class StaffHubIntegrationTests(TestCase):
         for client in (self.manager, self.emily, self.nina):
             self.assertEqual(self.by_id(self.hub(client, week), "tasks", task)["bucket"], "Completed")
 
-
-    def test_accepted_trade_changes_portal_ownership_only_after_manager_publishes(self):
+    def test_manager_swap_changes_portal_ownership_only_after_publication(self):
         week = self.new_week
         self.draft_shift("early", "ep", "2:00 PM", "4:00 PM")
         self.draft_shift("late", "nc", "4:00 PM", "6:00 PM")
         checklist = self.command(self.manager, week, "attachChecklistToShift",
                                  {"shiftId": "early", "templateId": "tpl-close"})["result"]
         self.command(self.manager, week, "publishSchedule")
-        trade = self.command(self.emily, week, "proposeTrade", {"req": {
-            "fromShiftId": "early", "toShiftId": "late", "toEmployeeId": "nc", "message": "Can you swap?",
-        }})["result"]
-        self.command(self.emily, week, "decideTrade", {"id": trade, "next": "Accepted"}, expected_status=403)
-        accepted = self.command(self.nina, week, "decideTrade", {"id": trade, "next": "Accepted"})
-        self.assertEqual(self.by_id(accepted["state"], "trades", trade)["status"], "Accepted")
-        approved = self.command(self.manager, week, "approveTrade", {"t": {"id": trade}})
-        self.assertEqual(self.by_id(approved["state"], "shifts", "early")["employeeId"], "nc")
+        swap = {"sourceId": "early", "targetId": "late"}
+        self.command(self.emily, week, "swapShiftEmployees", swap, expected_status=403)
+        draft = self.command(self.manager, week, "swapShiftEmployees", swap)
+        self.assertEqual(self.by_id(draft["state"], "shifts", "early")["employeeId"], "nc")
         self.assertEqual(self.by_id(self.hub(self.emily, week), "shifts", "early")["employeeId"], "ep")
         self.command(self.manager, week, "publishSchedule")
         after = self.hub(self.nina, week)
@@ -124,3 +119,14 @@ class StaffHubIntegrationTests(TestCase):
         self.assertEqual(self.by_id(after, "checklistInstances", checklist)["staffId"], "nc")
         self.assertEqual(self.by_id(self.hub(self.emily, week), "shifts", "late")["employeeId"], "ep")
         self.command(self.emily, week, "toggleChecklistItem", {"instanceId": checklist, "itemId": "i1"}, expected_status=403)
+
+    def test_retired_trade_commands_are_unavailable_to_employees_and_managers(self):
+        for client in (self.emily, self.manager):
+            initial = self.hub(client, self.seeded_week)
+            self.assertNotIn("trades", initial)
+            self.assertNotIn("tradeCandidates", initial)
+            for name in ("proposeTrade", "decideTrade", "approveTrade"):
+                with self.subTest(name=name, manager=client is self.manager):
+                    result = self.command(client, self.seeded_week, name, expected_status=400)
+                    self.assertEqual(result["error"], "Unknown Staff Hub command.")
+            self.assertEqual(self.hub(client, self.seeded_week)["revision"], initial["revision"])

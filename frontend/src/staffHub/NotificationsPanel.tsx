@@ -4,7 +4,7 @@ import { CloseBtn, SlideoutShell } from './shared/ui';
 
 type Props = {
   onClose: () => void;
-  onOpenStaff: (id: string) => void;
+  onOpenStaff?: (id: string) => void;
   onOpenShift: (id: string) => void;
   onOpenTask: (id: string) => void;
 };
@@ -52,39 +52,39 @@ const NotificationsPanel: React.FC<Props> = ({ onClose, onOpenStaff, onOpenShift
           </ul>
         </section>
 
-        {session.manager && (
-          <section className="mt-6 border-t border-slate-200 pt-4" aria-label="Schedule confirmations">
-            <h4 className="text-sm font-bold text-charcoal">Schedule confirmations</h4>
-            <p className="text-xs text-slate-500">{calendar.weekLabel}</p>
-            <div className="text-[11px] font-black tracking-widest text-slate-500 mt-4 mb-2">PENDING ({pending.length})</div>
-            <div className="space-y-2 mb-6">
-              {pending.length === 0 && <div className="text-sm text-slate-400">No pending shift confirmations this week.</div>}
-              {pending.map((a) => (
-                <div key={a.id} className="rounded-xl border border-amber-100 bg-amber-50/60 p-3">
-                  <button onClick={() => onOpenStaff(a.staffId)} className="text-sm font-bold text-charcoal hover:text-[#0D9488]">{staffName(a.staffId)}</button>
-                  <div className="text-xs text-slate-600 mt-0.5">{a.changeSummary}</div>
-                  {shifts.some(shift => shift.id === a.shiftId) && <button onClick={() => onOpenShift(a.shiftId)} className="text-[11px] font-bold text-[#0D9488] mt-1">View shift →</button>}
-                </div>
-              ))}
-            </div>
+        <section className="mt-6 border-t border-slate-200 pt-4" aria-label="Schedule confirmations">
+          <h4 className="text-sm font-bold text-charcoal">Schedule confirmations</h4>
+          <p className="text-xs text-slate-500">{calendar.weekLabel}</p>
+          <div className="text-[11px] font-black tracking-widest text-slate-500 mt-4 mb-2">PENDING ({pending.length})</div>
+          <div className="space-y-2 mb-6">
+            {pending.length === 0 && <div className="text-sm text-slate-400">No pending shift confirmations this week.</div>}
+            {pending.map((a) => (
+              <div key={a.id} className="rounded-xl border border-amber-100 bg-amber-50/60 p-3">
+                {onOpenStaff
+                  ? <button onClick={() => onOpenStaff(a.staffId)} className="text-sm font-bold text-charcoal hover:text-[#0D9488]">{staffName(a.staffId)}</button>
+                  : <strong className="text-sm text-charcoal">Your shift changed</strong>}
+                <div className="text-xs text-slate-600 mt-0.5">{a.changeSummary}</div>
+                {shifts.some(shift => shift.id === a.shiftId) && <button onClick={() => onOpenShift(a.shiftId)} className="text-[11px] font-bold text-[#0D9488] mt-1">View shift →</button>}
+              </div>
+            ))}
+          </div>
 
-            {resolved.length > 0 && (
-              <>
-                <div className="text-[11px] font-black tracking-widest text-slate-500 mb-2">RESOLVED</div>
-                <div className="space-y-2">
-                  {resolved.map((a) => (
-                    <div key={a.id} className="rounded-xl border border-slate-100 p-3 flex items-center justify-between text-sm">
-                      <span className="text-charcoal font-bold">{staffName(a.staffId)}</span>
-                      <span className={`text-[11px] font-black tracking-widest px-2 py-0.5 rounded-full ${a.status === 'Acknowledged' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                        {a.status.toUpperCase()}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-        )}
+          {resolved.length > 0 && (
+            <>
+              <div className="text-[11px] font-black tracking-widest text-slate-500 mb-2">RESOLVED</div>
+              <div className="space-y-2">
+                {resolved.map((a) => (
+                  <div key={a.id} className="rounded-xl border border-slate-100 p-3 flex items-center justify-between text-sm">
+                    <span className="min-w-0 pr-2 text-charcoal font-bold">{session.manager ? staffName(a.staffId) : a.changeSummary}</span>
+                    <span className={`text-[11px] font-black tracking-widest px-2 py-0.5 rounded-full ${a.status === 'Acknowledged' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                      {a.status.toUpperCase()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       </div>
     </SlideoutShell>
   );

@@ -14,7 +14,7 @@
       "id": "act-1",
       "staffId": "sj",
       "who": "Sarah Johnson",
-      "what": "approved 3 shift swaps for next week",
+      "what": "updated next week's schedule",
       "when": "2h ago"
     },
     {
@@ -1323,17 +1323,6 @@
       "reason": "Certification recert exam.",
       "submittedAt": "Jul 08",
       "status": "Approved"
-    }
-  ],
-  "INITIAL_TRADES": [
-    {
-      "id": "tr-1",
-      "fromShiftId": "sh-3",
-      "toShiftId": null,
-      "toEmployeeId": "nc",
-      "proposedAt": "Jul 15",
-      "status": "Pending",
-      "message": "Any chance you can cover this Thursday morning? Owe you one."
     }
   ]
 }
