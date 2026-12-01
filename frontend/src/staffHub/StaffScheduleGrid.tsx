@@ -1,4 +1,7 @@
 import { useState, type DragEvent } from 'react';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/outfit/wght.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import { AlertCircle, CalendarPlus, Check, ListChecks, Plus, Repeat2, Square, Users } from 'lucide-react';
 import { CLUB_LOCATION, dayAt, WEEK_DAYS } from './data/calendar';
 import { initials, timeToHour } from './data/helpers';
@@ -21,17 +24,17 @@ type Props = {
 };
 
 const avatarColors: Record<AvatarTone, string> = {
-  teal: 'bg-[#a0ecc4] text-[#114b37]',
-  sky: 'bg-[#cee6ff] text-[#224e82]',
-  violet: 'bg-[#6355c4] text-white',
-  amber: 'bg-[#f7d58d] text-[#604316]',
-  slate: 'bg-[#d9dfea] text-[#39445f]',
+  teal: 'from-teal-100 to-teal-200 text-teal-900',
+  sky: 'from-sky-100 to-sky-200 text-sky-900',
+  violet: 'from-violet-100 to-violet-200 text-violet-900',
+  amber: 'from-amber-100 to-amber-200 text-amber-900',
+  slate: 'from-slate-100 to-slate-200 text-slate-700',
 };
 
 const cardColors: Record<Shift['status'], string> = {
-  Scheduled: 'border-[#84b775] bg-[#e7f5e1] text-[#234d2b] before:bg-[#57a14e] hover:border-[#66a25c]',
-  Open: 'border-[#e7ca83] bg-[#fff4d8] text-[#694e16] before:bg-[#c99535] hover:border-[#c49943]',
-  Conflict: 'border-[#e6a8a6] bg-[#ffebe9] text-[#832e2d] before:bg-[#cc5b56] hover:border-[#ce7975]',
+  Scheduled: 'border-teal-200 from-teal-50 to-[#def5ef] text-teal-950 before:bg-teal-500 hover:border-teal-500',
+  Open: 'border-amber-200 from-amber-50 to-[#fff0cd] text-amber-950 before:bg-amber-500 hover:border-amber-500',
+  Conflict: 'border-rose-200 from-rose-50 to-[#ffe1e3] text-rose-950 before:bg-rose-500 hover:border-rose-500',
 };
 
 function clock24(value: string) {
@@ -100,13 +103,13 @@ export default function StaffScheduleGrid({
 
   return (
     <div role="region" aria-label="Staff schedule grid" tabIndex={0}
-      className="isolate min-w-0 max-w-full overflow-x-auto rounded-lg border border-[#d6dcd7] bg-white focus-visible:outline-teal-700">
+      className="isolate min-w-0 max-w-full overflow-x-auto rounded-[20px] border border-slate-200 bg-white font-inter shadow-sm focus-visible:outline-teal-700">
       <table className={'w-full table-fixed border-separate border-spacing-0 text-left ' + (daily ? '' : 'min-w-[1060px]')}>
         <caption className="sr-only">Staff schedule for {calendar.weekLabel}</caption>
         <colgroup><col className="w-[132px] sm:w-[185px]"/>{days.map(day => <col key={day}/>)}</colgroup>
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-10 border-b border-r border-[#dce0db] bg-white">
+            <th scope="col" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-[#f8fafb]">
               <span className="sr-only">Staff member</span>
             </th>
             {days.map(day => {
@@ -114,21 +117,21 @@ export default function StaffScheduleGrid({
               const hasShifts = rows.some(row => row.shifts.some(s => s.dayIndex === day));
               const weekday = WEEK_DAYS[day][0] + WEEK_DAYS[day].slice(1).toLowerCase();
               return <th scope="col" key={day} data-day-index={day}
-                className={'relative border-b border-r border-[#dce0db] px-3 py-2 align-middle font-normal last:border-r-0 ' +
-                  (today ? 'text-[#4d52a8] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#6972c7]' : 'text-slate-800')}>
+                className={'relative border-b border-r border-slate-200 px-3 py-2 align-middle font-medium last:border-r-0 ' +
+                  (today ? 'bg-teal-50 text-teal-800 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-teal-500' : 'bg-[#f8fafb] text-slate-700')}>
                 <time dateTime={dayAt(week, day)} aria-label={calendar.dateLabel(day)} aria-current={today ? 'date' : undefined}>
                   <span className="block text-xs leading-4">{weekday}</span>
-                  <span className="block text-base font-semibold leading-5 tabular-nums">{String(calendar.numbers[day]).padStart(2, '0')}</span>
+                  <span className="block font-outfit text-base font-bold leading-5 tabular-nums">{String(calendar.numbers[day]).padStart(2, '0')}</span>
                 </time>
-                {hasShifts && <span aria-hidden="true" title="Shifts scheduled" className="absolute right-3 top-3 h-1.5 w-1.5 rounded-full bg-[#66b779]"/>}
+                {hasShifts && <span aria-hidden="true" title="Shifts scheduled" className="absolute right-3 top-3 h-1.5 w-1.5 rounded-full bg-teal-500 ring-2 ring-teal-100"/>}
               </th>;
             })}
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th scope="rowgroup" colSpan={days.length + 1} className="border-b border-[#dadcd3] bg-[#eeeee7] px-0 py-1 text-xs font-semibold text-[#414c45]">
-              <span className="sticky left-1 inline-flex min-h-5 items-center border-l-[3px] border-[#6893bd] pl-2.5">{CLUB_LOCATION}</span>
+            <th scope="rowgroup" colSpan={days.length + 1} className="border-b border-teal-100 bg-gradient-to-r from-teal-100 via-teal-50 to-[#f8fafb] px-0 py-1 font-outfit text-xs font-semibold text-teal-900">
+              <span className="sticky left-1 inline-flex min-h-5 items-center border-l-[3px] border-teal-500 pl-2.5">{CLUB_LOCATION}</span>
             </th>
           </tr>
           {rows.map(({member, shifts}) => {
@@ -136,11 +139,11 @@ export default function StaffScheduleGrid({
             const name = member?.name ?? 'Open shifts';
             const canAdd = !selectMode && member?.active !== false;
             return <tr key={rowId} data-staff-id={rowId}>
-              <th scope="row" className="sticky left-0 z-10 border-b border-r border-[#dce0db] bg-white px-2 py-1 text-left align-middle text-[13px] font-medium text-slate-900 sm:px-3">
+              <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-2 py-1 text-left align-middle text-[13px] font-semibold text-charcoal sm:px-3">
                 {member ? <button type="button" aria-label={'Open profile for ' + name} title={name} onClick={() => onOpenStaff(member.id)}
-                  className="flex min-h-8 w-full items-center gap-2 rounded-sm text-left hover:text-teal-700">
-                  <span aria-hidden="true" className={'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ' + avatarColors[member.avatarTone]}>{initials(name)}</span>
-                  <span className="min-w-0"><span className="block break-words leading-tight">{name}</span>
+                  className="flex min-h-8 w-full items-center gap-2 rounded-lg text-left hover:text-teal-700">
+                  <span aria-hidden="true" className={'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-outfit text-[10px] font-bold ' + avatarColors[member.avatarTone]}>{initials(name)}</span>
+                  <span className="min-w-0"><span className="block break-words font-medium leading-tight tracking-tight sm:font-semibold sm:tracking-normal">{name}</span>
                     {!member.active && <span className="block text-[10px] font-normal text-slate-500">Inactive</span>}
                   </span>
                 </button> : <span className="flex min-h-8 items-center gap-2">
@@ -156,7 +159,7 @@ export default function StaffScheduleGrid({
                   onDragOver={event => allowDrop(event, member, day, cellKey)}
                   onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropTarget(null); }}
                   onDrop={event => drop(event, member, day)}
-                  className={'group/cell relative border-b border-r border-[#dce0db] p-1 align-middle last:border-r-0 ' +
+                  className={'group/cell relative border-b border-r border-slate-200 p-1 align-middle last:border-r-0 ' +
                     (dropTarget === cellKey ? 'bg-teal-50 ring-1 ring-inset ring-teal-500' : 'bg-white')}>
                   {cellShifts.length > 0 ? <div className={daily ? 'flex flex-wrap gap-1 pr-6' : 'flex flex-col gap-1'}>
                     {cellShifts.map(shift => {
@@ -173,14 +176,14 @@ export default function StaffScheduleGrid({
                           setDraggingId(shift.id);
                         }}
                         onDragEnd={clearDrag}
-                        className={'relative flex min-w-0 flex-col justify-center rounded-md border py-0.5 pl-2.5 pr-1 text-left before:absolute before:inset-y-0.5 before:left-0.5 before:w-0.5 before:rounded-full ' +
+                        className={'relative flex min-w-0 flex-col justify-center rounded-[10px] border bg-gradient-to-br py-0.5 pl-2.5 pr-1 text-left before:absolute before:inset-y-1 before:left-[3px] before:w-0.5 before:rounded-full ' +
                           cardColors[shift.status] + (daily ? ' w-full max-w-[230px]' : ' w-full') +
-                          (selected || dropTarget === 'shift:' + shift.id ? ' ring-2 ring-indigo-500' : '') + (draggingId === shift.id ? ' opacity-50' : '')}>
-                        <span className="flex w-full min-w-0 items-center gap-1 text-[11px] font-semibold leading-[14px]">
+                          (selected || dropTarget === 'shift:' + shift.id ? ' ring-2 ring-teal-600' : '') + (draggingId === shift.id ? ' opacity-50' : '')}>
+                        <span className="flex w-full min-w-0 items-center gap-1 font-outfit text-[11px] font-semibold leading-[14px]">
                           {selectMode && (selected ? <Check size={11} aria-hidden="true"/> : <Square size={10} aria-hidden="true"/>)}
                           <span className="truncate">{shift.role}</span>
                         </span>
-                        <span className="flex w-full items-center gap-1 text-[10px] font-medium leading-[13px] tabular-nums">
+                        <span className="flex w-full items-center gap-1 font-jetbrains text-[10px] font-medium leading-[13px] tabular-nums">
                           <span className="whitespace-nowrap">{times}</span>
                           {shift.status === 'Conflict' && <AlertCircle aria-label="Conflict" size={10}/>}
                           {shift.checklistInstanceId && <ListChecks aria-label="Checklist attached" size={10}/>}
@@ -189,11 +192,11 @@ export default function StaffScheduleGrid({
                       </button>;
                     })}
                     {canAdd && <button type="button" aria-label={addLabel} title={addLabel} onClick={() => onAdd(member, day)}
-                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-white text-slate-600 opacity-0 shadow-sm hover:text-teal-700 focus:opacity-100 group-hover/cell:opacity-100 [@media(hover:none)]:opacity-100">
+                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full border border-teal-200 bg-white text-teal-700 opacity-0 shadow-sm hover:bg-teal-50 focus:opacity-100 group-hover/cell:opacity-100 [@media(hover:none)]:opacity-100">
                       <Plus size={12} aria-hidden="true"/>
                     </button>}
                   </div> : canAdd && <button type="button" aria-label={addLabel} title={addLabel} onClick={() => onAdd(member, day)}
-                    className="absolute inset-0 flex items-center justify-center text-slate-400 opacity-0 hover:bg-slate-50 hover:opacity-100 focus:opacity-100 focus-visible:-outline-offset-2">
+                    className="absolute inset-0 flex items-center justify-center text-teal-700 opacity-0 hover:bg-teal-50 hover:opacity-100 focus:opacity-100 focus-visible:-outline-offset-2">
                     <CalendarPlus size={15} aria-hidden="true"/>
                   </button>}
                 </td>;
