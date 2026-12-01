@@ -1,6 +1,6 @@
 {% extends "registration/base.html" %}
 {% block content %}
-<h1>Staff Hub</h1><p>Sign in with your club email to see your schedule and work.</p>
+<h1>Staff Hub</h1><p>Sign in with your manager or admin account to manage your club’s staff and schedule.</p>
 <form method="post">{% csrf_token %}{{ form.non_field_errors }}
 <label for="id_username">Email address</label>
 <input id="id_username" name="username" type="email" autocomplete="username" value="{{ form.username.value|default:'' }}" required autofocus>

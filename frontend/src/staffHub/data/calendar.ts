@@ -1,8 +1,6 @@
-import type { Department, Shift, Task } from './types';
-import { timeToHour } from './helpers';
+import type { Department, Task } from './types';
 
 export const WEEK_DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-export const WEEK_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const CLUB_LOCATION = 'Calgary Padel Club';
 export const DEPARTMENTS: Department[] = ['Member Services', 'Racquet Sports', 'Facility Operations'];
 export const AREAS_BY_DEPT: Record<Department, string[]> = {
@@ -53,20 +51,6 @@ function downloadCalendar(events: string[], filename: string) {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 function stamp() { return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''); }
-export function exportShifts(shifts: Shift[], week: string, timeZone?: string) {
-  const events = shifts.flatMap((s) => {
-    const day = dayAt(week,s.dayIndex).replace(/-/g,'');
-    const time = (value: string) => {
-      const mins = Math.round(timeToHour(value) * 60);
-      return [Math.floor(mins/60),mins%60,0].map((n) => String(n).padStart(2,'0')).join('');
-    };
-    const tz = timeZone ? ';TZID=' + timeZone : '';
-    return ['BEGIN:VEVENT','UID:'+s.id+'@courtnexa','DTSTAMP:'+stamp(),'DTSTART'+tz+':'+day+'T'+time(s.start),
-      'DTEND'+tz+':'+day+'T'+time(s.end),'SUMMARY:'+escapeCalendar(s.role),
-      'LOCATION:'+escapeCalendar(s.location + ' · ' + s.area),'DESCRIPTION:'+escapeCalendar(s.notes ?? ''),'END:VEVENT'];
-  });
-  downloadCalendar(events, 'staff-schedule.ics');
-}
 export function exportTasks(tasks: Task[]) {
   const events = tasks.filter((t) => t.dueDate).flatMap((t) => ['BEGIN:VEVENT','UID:task-'+t.id+'@courtnexa','DTSTAMP:'+stamp(),
     'DTSTART;VALUE=DATE:'+t.dueDate!.slice(0,10).replace(/-/g,''),'SUMMARY:'+escapeCalendar(t.title),

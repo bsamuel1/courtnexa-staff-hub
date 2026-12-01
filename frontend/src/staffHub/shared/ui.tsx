@@ -165,3 +165,22 @@ export const CloseBtn: React.FC<{ onClick: () => void }> = ({ onClick }) => (
 export const EmptyState: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-sm text-slate-500 text-center">{children}</div>
 );
+
+export const HeaderChipBtn: React.FC<{
+  onClick: () => void;
+  icon: React.ReactNode;
+  count?: number;
+  tone: 'amber' | 'teal';
+  children: React.ReactNode;
+}> = ({ onClick, icon, count = 0, tone, children }) => {
+  const badge = tone === 'amber' ? 'bg-amber-500' : 'bg-[#0D9488]';
+  return (
+    <button type="button" aria-haspopup="dialog" onClick={onClick} className="relative inline-flex items-center gap-2 h-11 px-5 rounded-full bg-white border border-slate-200 text-charcoal font-bold text-sm hover:bg-slate-50">
+      {icon}
+      {children}
+      {count > 0 && (
+        <span className={`ml-1 min-w-[20px] h-5 px-1.5 rounded-full text-white text-[11px] font-black flex items-center justify-center ${badge}`}>{count}</span>
+      )}
+    </button>
+  );
+};

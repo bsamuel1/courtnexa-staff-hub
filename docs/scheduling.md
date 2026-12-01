@@ -1,6 +1,6 @@
 # Scheduling integration
 
-`commands.execute(name, payload, actor, week, manager)` applies a single command and returns its created ID when applicable. The HTTP adapter authenticates the actor, checks the selected workspace view and revision, and records the activity in the same transaction. `selectors.state(actor, week, manager)` builds the manager or employee view. All weeks begin on a Monday in the club's timezone.
+`commands.execute(name, payload, actor, week, manager)` applies a single command and returns its created ID when applicable. The HTTP adapter authenticates the actor, checks the requested scope and revision, and records the activity in the same transaction. `selectors.state(actor, week, manager)` builds the response for the manager workspace or an employee-scoped API client. All weeks begin on a Monday in the club's timezone.
 
 ## Records to map
 
@@ -24,7 +24,7 @@
 
 ## Manager previews
 
-The manager's state contains `publishDiff` with an entry per added, reassigned, retimed, edited or removed shift. Each summary comes from the same comparison that generates acknowledgement requests. A checklist-only change appears in this review.
+The manager's state contains `publishDiff` with an entry per added, reassigned, retimed, edited or removed shift. Each summary comes from the same comparison that generates acknowledgement requests. A checklist-only change appears in this review. The manager reviews the selected week's responses through **Notifications** in the Staff Hub header. The staff client's `respondAcknowledgement` command records the assignee's decision.
 
 Open shifts include ranked candidates under `recommendations[shiftId]`. The editor can preview an unsaved shift with `GET /api/v1/recommendations/?week=2026-12-28&dayIndex=1&department=Member%20Services&role=Concierge&start=09%3A00&end=17%3A00`. The response contains a `candidates` array with staff identity, score, reasons and warnings. An optional `shiftId` excludes the shift being edited from overlap checks.
 

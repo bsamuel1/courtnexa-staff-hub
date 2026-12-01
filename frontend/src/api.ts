@@ -6,8 +6,6 @@ export interface Session {
   timeZone?: string;
 }
 
-export const employeeView = ['/employee','/demo/staff-hub/employee'].includes(location.pathname.replace(/\/$/, ''));
-
 export function csrfToken() {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith('csrftoken='));
   return cookie ? decodeURIComponent(cookie.slice('csrftoken='.length)) : '';

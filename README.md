@@ -1,6 +1,6 @@
 # CourtNexa Staff Hub
 
-A standalone club operations app with a Django backend, a React/TypeScript manager workspace and a mobile employee portal. The initial workflow and sample roster come from the dashboard's `/demo/staff-hub` feature in `bsamuel1/courtnexa-simple-page`, revision `a3ffa10af2535ac70739a046629e8cb45446db9e`.
+A standalone Django and React/TypeScript app for club managers. The Staff Hub opens to Scheduling, with Manage Staff, Tasks, Logbook and Checklists alongside it. **Notifications** in the header shows employee responses to published schedule changes from any tab. The initial workflows and sample roster come from the dashboard's `/demo/staff-hub` feature in `bsamuel1/courtnexa-simple-page`, revision `a3ffa10af2535ac70739a046629e8cb45446db9e`.
 
 ## Run locally
 
@@ -22,18 +22,18 @@ The seed command prints a generated password for the three synthetic accounts be
 
 | Demo sign-in | Account |
 | --- | --- |
-| Manager workspace and personal employee portal | `sarah.johnson@courtnexa.com` |
-| Employee schedule, tasks and open shift claims | `emily.park@courtnexa.com` |
-| Employee schedule, trade requests and PTO | `nina.clarke@courtnexa.com` |
+| Manager workspace | `sarah.johnson@courtnexa.com` |
+| Staff-scoped API integration tests | `emily.park@courtnexa.com`, `nina.clarke@courtnexa.com` |
 
 SQLite stores data in `staffhub.sqlite3`. The seed populates an empty roster, preserves later edits on reruns, and anchors the example schedule to the current week in Calgary. Use `seed_demo --week YYYY-MM-DD` on an empty database to anchor a different week. The seeded schedule has an approved leave conflict for Mateo so developers can exercise the blocked publication flow.
 
-## Try a manager-to-employee handoff
+## Try the manager workflow
 
 1. Sign in as Sarah. In **Scheduling**, choose an empty future week. Add a Member Services shift assigned to Emily. Attach a checklist in the shift details.
-2. Open a second browser profile or private window and sign in as Emily. Select the same week in **My Schedule**. The draft shift stays in the manager workspace.
-3. As Sarah, review and publish the week. Refresh Emily's portal and open the shift. Acknowledge it and complete a checklist item. Open the shift again as Sarah to see the response and progress.
-4. In the seeded week, Emily can claim the open Saturday Member Services shift. Sarah can review Emily's assignment in Scheduling. In **Logbook**, Sarah can turn a follow-up into an assigned task. Completing it in the employee portal updates the manager's Tasks tab.
+2. Review and publish the week. Open **Notifications** in the Staff Hub header to see the pending confirmation for Emily.
+3. Switch to **Logbook**. Create a facility follow-up, assign it to Emily and convert it into a task. Find the new record in **Tasks** and move it to Done.
+
+The staff-facing integration uses the Django API. A signed-in employee can fetch their published assignment, acknowledge a change, complete assigned work or claim an open shift. The seeded cross-role tests demonstrate those handoffs using separate authenticated sessions. [Integration guide](docs/integration.md) · [Workflow tests](operations/test_integration.py)
 
 **Manage Staff** supports invitations, role and contact updates, activation status, profiles, and private manager notes. Open a newly invited person's profile to copy their expiring enrollment link and share it with them privately. The invitee sets their own password. Invitation delivery is manual in this reference app.
 

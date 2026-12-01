@@ -34,17 +34,13 @@ const PRIORITY_STYLES: Record<TaskPriority, string> = {
   Urgent: 'bg-red-50 text-red-500',
 };
 
-const LogbookTab: React.FC<{ onOpenStaff: (id: string) => void; focusEntryId?: string | null }> = ({ onOpenStaff, focusEntryId }) => {
+const LogbookTab: React.FC<{ onOpenStaff: (id: string) => void }> = ({ onOpenStaff }) => {
   const { logbook } = useStaffHub();
   const [category, setCategory] = React.useState<LogbookCategory | 'All'>('All');
   const [status, setStatus] = React.useState<LogbookStatus | 'All'>('All');
   const [query, setQuery] = React.useState('');
   const [newOpen, setNewOpen] = React.useState(false);
   const [detailId, setDetailId] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (focusEntryId) setDetailId(focusEntryId);
-  }, [focusEntryId]);
 
   const filtered = logbook.filter((e) => {
     if (category !== 'All' && e.category !== category) return false;

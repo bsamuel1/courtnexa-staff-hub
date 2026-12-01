@@ -1,17 +1,15 @@
 import React from 'react';
-import { ApiError, employeeView, request, type Session } from '../../api';
+import { ApiError, request, type Session } from '../../api';
 import { calendar } from './calendar';
 import type { CandidateScore, ShiftChange } from './helpers';
-import type { Acknowledgement, AckStatus, ActivityEntry, ChecklistInstance, ChecklistTemplate, Department,
+import type { Acknowledgement, ActivityEntry, ChecklistInstance, ChecklistTemplate, Department,
   LogbookEntry, ScheduleTemplate, Shift, StaffMember, Task, TaskState, TimeOffRequest, TimeOffStatus, TradeRequest, TradeStatus } from './types';
-
-export type TradeCandidate = Pick<Shift, 'id' | 'employeeId' | 'dayIndex' | 'start' | 'end' | 'role' | 'department'>;
 
 type HubState = {
   week: string; revision: number; staff: StaffMember[]; shifts: Shift[]; publishedShifts: Shift[];
   scheduleStatus: 'Published' | 'Draft'; tasks: Task[]; timeOff: TimeOffRequest[]; trades: TradeRequest[];
   publishDiff: ShiftChange[]; recommendations: Record<string,CandidateScore[]>;
-  tradeCandidates?: TradeCandidate[]; acknowledgements: Acknowledgement[]; logbook: LogbookEntry[];
+  acknowledgements: Acknowledgement[]; logbook: LogbookEntry[];
   checklistTemplates: ChecklistTemplate[]; checklistInstances: ChecklistInstance[];
   scheduleTemplates: ScheduleTemplate[]; activity: ActivityEntry[];
 };
@@ -36,12 +34,10 @@ function actions(send: Command) {
     unpublishSchedule: () => send('unpublishSchedule',{}),
     saveScheduleTemplate: (name: string) => send('saveScheduleTemplate',{name}),
     applyScheduleTemplate: (templateId: string) => send('applyScheduleTemplate',{templateId}),
-    addTimeOffRequest: (req: Omit<TimeOffRequest,'id'|'status'|'submittedAt'>) => send('addTimeOffRequest',{req}),
     decideTimeOff: (id: string,next: TimeOffStatus,note?: string) => send('decideTimeOff',{id,next,note}),
     proposeTrade: (req: Omit<TradeRequest,'id'|'status'|'proposedAt'>) => send('proposeTrade',{req}),
     decideTrade: (id: string,next: TradeStatus) => send('decideTrade',{id,next}),
     approveTrade: (t: TradeRequest) => send('approveTrade',{t}),
-    respondAcknowledgement: (id: string,next: AckStatus) => send('respondAcknowledgement',{id,next}),
     addLogbookEntry: (entry: Omit<LogbookEntry,'id'|'createdAt'|'comments'>) => send('addLogbookEntry',{entry}),
     updateLogbookEntry: (id: string,patch: Partial<LogbookEntry>) => send('updateLogbookEntry',{id,patch}),
     addLogbookComment: (id: string,body: string,authorId: string) => send('addLogbookComment',{id,body,authorId}),
@@ -90,11 +86,12 @@ export function StaffHubProvider({session,children}: {session: Session; children
   const queue = React.useRef(Promise.resolve());
   const outstanding = React.useRef(0);
   const generation = React.useRef(0);
-  const view = employeeView || !session.manager ? 'employee' : 'manager';
 
   function accept(state: HubState) { current.current = state; setSnapshot(state); }
   async function load(week?: string) {
-    return request<HubState>('hub/?' + new URLSearchParams(week ? {week,view} : {view}));
+    const params = new URLSearchParams({ view: 'manager' });
+    if (week) params.set('week', week);
+    return request<HubState>('hub/?' + params);
   }
   const isEditing = () => Boolean(document.querySelector('[role="dialog"]') || document.activeElement?.matches('input,textarea,select'));
   async function refresh(manual = false) {
@@ -112,7 +109,7 @@ export function StaffHubProvider({session,children}: {session: Session; children
     window.addEventListener('focus',refocus);
     document.addEventListener('visibilitychange',refocus);
     return () => { clearInterval(timer); window.removeEventListener('focus',refocus); document.removeEventListener('visibilitychange',refocus); };
-  }, [view]);
+  }, []);
 
   function enqueue(run: () => Promise<void>): Promise<boolean> {
     const ticket = generation.current;
@@ -134,7 +131,7 @@ export function StaffHubProvider({session,children}: {session: Session; children
     const week = current.current!.week;
     return enqueue(async () => {
       if (current.current?.week !== week) throw new Error('The selected week changed. Please retry on the intended week.');
-      const result = await request<{state: HubState}>('commands/',{ name,payload,week,view,revision:current.current.revision });
+      const result = await request<{state: HubState}>('commands/',{ name,payload,week,view:'manager',revision:current.current.revision });
       accept(result.state);
     });
   };

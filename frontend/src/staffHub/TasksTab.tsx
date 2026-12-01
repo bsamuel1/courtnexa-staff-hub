@@ -18,7 +18,7 @@ const PRIORITY_STYLES: Record<TaskPriority, string> = {
   Urgent: 'bg-red-50 text-red-500',
 };
 
-const TasksTab: React.FC<{ onOpenStaff: (id: string) => void; focusTaskId?: string | null }> = ({ onOpenStaff, focusTaskId }) => {
+const TasksTab: React.FC<{ onOpenStaff: (id: string) => void }> = ({ onOpenStaff }) => {
   const { tasks, staffName } = useStaffHub();
   const {notify} = useStaffHub();
   const [cat, setCat] = React.useState<(typeof CATEGORIES)[number]>('All Tasks');
@@ -38,16 +38,6 @@ const TasksTab: React.FC<{ onOpenStaff: (id: string) => void; focusTaskId?: stri
     window.addEventListener('keydown', quickAdd);
     return () => window.removeEventListener('keydown', quickAdd);
   }, []);
-
-  React.useEffect(() => {
-    if (!focusTaskId) return;
-    const t = tasks.find((x) => x.id === focusTaskId);
-    if (t) {
-      setBucket(t.bucket);
-      setDetailId(t.id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusTaskId]);
 
   const bucketCounts = React.useMemo(() => {
     return BUCKETS.reduce<Record<string, number>>((acc, b) => {

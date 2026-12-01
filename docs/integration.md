@@ -1,6 +1,6 @@
 # Integrating the Staff Hub
 
-This reference application operates one club per database. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions. The JSON contract and the workflow tests let a developer replace storage while retaining the behavior the staff and manager screens expect.
+This reference application operates one club per database. The browser workspace serves club managers and admins. The Django API also exposes employee-scoped reads and commands for a live staff client. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions.
 
 ## Where responsibilities live
 
@@ -12,7 +12,7 @@ This reference application operates one club per database. The live application'
 | `frontend/src/staffHub/data/StaffHubContext.tsx` | Shared frontend state, command submission, revision conflicts and refresh | Keep the response fields stable or translate in this adapter. |
 | `core/views.py` | Session, authorized state projection, command gateway and error mapping | Bind HTTP to the live identity and club context. |
 
-A staff record has a stable string identifier and an optional link to a Django auth user. Roles Admin and Manager open the manager workspace. Staff and Trainer open the employee portal. Managers can also open their own employee view. Only Admin can grant Admin or change an Admin profile. Employee responses include colleague names and basic work details for a trade picker. Contact information, private notes, invite links, and scheduling recommendations require the appropriate scope.
+A staff record has a stable string identifier and an optional link to a Django auth user. Active Admin and Manager users open the manager workspace. Staff and Trainer accounts can establish Django sessions for a staff client and use the employee API. A manager can request the employee projection for their own account with `view=employee`. Only Admin can grant Admin or change an Admin profile. Employee responses include colleague names and basic work details for a trade picker. Contact information, private notes, invite links and scheduling recommendations require the appropriate scope.
 
 ## HTTP contract
 
@@ -28,7 +28,7 @@ The browser uses same-origin Django sessions. Read the `csrftoken` cookie and in
 | POST `/accounts/logout/` | Form with CSRF token | Session closed |
 | GET and POST `/accounts/activate/<uid>/<token>/` | Private invitation URL, followed by password form | New staff account activated |
 
-Example command for an employee completing their assigned task:
+For example, a staff client can complete an assigned task with this command.
 
 ```json
 {
@@ -54,7 +54,7 @@ Use the revision from the current snapshot. The command, audit entry and revisio
 | Logbook | `addLogbookEntry`, `updateLogbookEntry`, `addLogbookComment`, `convertLogbookToTask` |
 | Checklists | `addChecklistTemplate`, `updateChecklistTemplate`, `deleteChecklistTemplate`, `attachChecklistToShift`, `removeChecklistFromShift`, `toggleChecklistItem`, `flagChecklistIssue`, `createLogbookFromChecklistIssue`, `createTaskFromChecklistIssue` |
 
-Each named function in the frontend context shows the corresponding payload fields. Domain command handlers validate input and enforce ownership using the authenticated actor. Display IDs, local passwords, seed data, invitation secrets and the local database are independent of the live club.
+The manager UI calls these endpoints through `frontend/src/staffHub/data/StaffHubContext.tsx`. A staff client can fetch `GET /api/v1/hub/?view=employee` and submit commands with the returned revision and its own session. The scoped response contains published assignments, open shifts, leave and trade requests, acknowledgements and assigned work. To respond to a schedule change, send `respondAcknowledgement` with `{"id": "<acknowledgement ID>", "next": "Acknowledged"}` or `"Cannot work"` as the response. Domain command handlers validate the payload and enforce ownership. The cross-role workflow tests exercise staff actions over HTTP. [Workflow tests](../operations/test_integration.py)
 
 ## Mapping the schema
 
@@ -62,7 +62,7 @@ Each named function in the frontend context shows the corresponding payload fiel
 2. Map the roster, departments and role permissions. The reference keeps recurring availability preferences, explicit unavailability and certifications on the staff profile. Private manager notes are separate rows.
 3. Map each shift to a calendar date, local start/end time, assignee, department, role, location and rate. Preserve the employee-visible version across draft edits. A recurring series creates dated shifts grouped by a series ID. A template is a reusable week pattern. A published shift grants access to the matching checklist instance.
 4. Preserve relationships when mapping operations. A logbook entry can produce one linked task. A flagged checklist item can produce a linked task and a linked logbook entry. Templates can be retired and retain historical checklist instances. Each instance keeps the labels and completion state that were in use when it was attached.
-5. Connect notifications, if desired, to committed publications, leave decisions and task assignments. The built-in portal inbox presents changes inside the app. Notification delivery through email, SMS and push requires connecting those channels.
+5. Connect the manager **Notifications** panel to the selected week's schedule confirmations. The reference derives these from acknowledgement records created at publication and updated by the assigned employee. Email, SMS and push delivery would require separate integrations.
 6. Run the existing tests against the live adapter using both manager and employee accounts. In particular, retain the draft/publication boundary, stale revision protection, conflict checks, ownership checks and duplicate-resistant escalation.
 
 ## Local configuration

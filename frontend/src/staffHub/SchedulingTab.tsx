@@ -3,32 +3,31 @@ import { request } from '../api';
 import {
   Plus, Search, ChevronLeft, ChevronRight, CalendarDays, MoreHorizontal, X, Copy, AlertTriangle, Save,
   ChevronDown, ChevronUp, FileText, CalendarOff, Repeat2, Check, ArrowRightLeft, GripVertical, CheckSquare,
-  Square, Trash2, Sparkles, ListChecks, Bell, LayoutTemplate, UserPlus, Users, Flag,
+  Square, Trash2, Sparkles, ListChecks, LayoutTemplate, UserPlus, Users, Flag,
 } from 'lucide-react';
 import { useStaffHub } from './data/StaffHubContext';
-import type { TradeCandidate } from './data/StaffHubContext';
 import type { Department, Shift, ShiftStatus, TimeOffStatus, TradeRequest, TradeStatus } from './data/types';
 import {
-  dayAt, AREAS_BY_DEPT, CLUB_LOCATION, DEPARTMENTS, ROLES_BY_DEPT, WEEK_DAYS, WEEK_LONG,
+  dayAt, AREAS_BY_DEPT, CLUB_LOCATION, DEPARTMENTS, ROLES_BY_DEPT, WEEK_DAYS,
 } from './data/calendar';
 import { nextId, timeToHour, toDow, type CandidateScore } from './data/helpers';
 import {
-  Avatar, CenterModalShell, CloseBtn, Field, IconBtn, FilterChip, ModalShell, Select, SlideoutShell, TextArea, TextInput,
+  Avatar, CenterModalShell, CloseBtn, Field, HeaderChipBtn, IconBtn, FilterChip, ModalShell, Select, SlideoutShell, TextArea, TextInput,
 } from './shared/ui';
 
 type ViewMode = 'Week' | 'Day';
 type Filter = 'All staff' | 'Working' | 'Coverage gaps' | 'Conflicts';
-type PanelKind = 'timeoff' | 'trades' | 'acks' | 'templates' | null;
+type PanelKind = 'timeoff' | 'trades' | 'templates' | null;
 
 const SchedulingTab: React.FC<{
   onOpenStaff: (id: string) => void;
-  focusShiftId?: string | null;
-  openPanel?: 'timeoff' | 'trades' | null;
-}> = ({ onOpenStaff, focusShiftId, openPanel }) => {
+  detailShiftId: string | null;
+  setDetailShiftId: (id: string | null) => void;
+}> = ({ onOpenStaff, detailShiftId, setDetailShiftId }) => {
   const { calendar } = useStaffHub();
   const { dateLabel } = calendar;
   const {
-    week, setWeek, notify, shifts, staff, timeOff, trades, acknowledgements, scheduleStatus,
+    week, setWeek, notify, shifts, staff, timeOff, trades, scheduleStatus,
     upsertShift, deleteShift, moveShiftToCell, swapShiftEmployees, duplicateShift,
     bulkUpdateShifts, bulkDeleteShifts, copyShiftsToDay, copyDepartmentToDepartment,
     getPublishDiff, publishSchedule, saveScheduleTemplate, applyScheduleTemplate,
@@ -47,22 +46,13 @@ const SchedulingTab: React.FC<{
   const [query, setQuery] = React.useState('');
   const [filter, setFilter] = React.useState<Filter>('All staff');
   const [addOpen, setAddOpen] = React.useState<{ dayIndex: number; department?: Department; employeeId?: string; editing?: Shift } | null>(null);
-  const [detailShiftId, setDetailShiftId] = React.useState<string | null>(null);
-  const [panel, setPanel] = React.useState<PanelKind>(openPanel ?? null);
+  const [panel, setPanel] = React.useState<PanelKind>(null);
   const [tradePropose, setTradePropose] = React.useState<Shift | null>(null);
   const [selectMode, setSelectMode] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [copyModal, setCopyModal] = React.useState<'day' | 'department' | 'selected' | null>(null);
   const [publishReviewOpen, setPublishReviewOpen] = React.useState(false);
   const [sidebarOpen, setSidebarOpen] = React.useState(() => window.innerWidth > 1100);
-
-  React.useEffect(() => {
-    if (focusShiftId) setDetailShiftId(focusShiftId);
-  }, [focusShiftId]);
-
-  React.useEffect(() => {
-    if (openPanel) setPanel(openPanel);
-  }, [openPanel]);
 
   const totals = React.useMemo(() => {
     const scheduled = shifts.filter((s) => s.employeeId).reduce((a, s) => a + s.hours, 0);
@@ -75,7 +65,6 @@ const SchedulingTab: React.FC<{
 
   const pendingTimeOffCount = timeOff.filter((t) => t.status === 'Pending').length;
   const openTradeCount = trades.filter((t) => t.status === 'Pending' || t.status === 'Accepted').length;
-  const pendingAckCount = acknowledgements.filter((a) => a.status === 'Pending').length;
   const pendingDiffCount = getPublishDiff().length;
 
   const unscheduledStaff = staff.filter((s) => s.active && !shifts.some((sh) => sh.employeeId === s.id));
@@ -126,9 +115,6 @@ const SchedulingTab: React.FC<{
             <p className="text-sm text-slate-500 mt-1">Build coverage, control labor, and keep every shift accountable.</p>
           </div>
           <div className="flex items-center gap-3 flex-wrap justify-end">
-            <HeaderChipBtn onClick={() => setPanel('acks')} icon={<Bell className="w-4 h-4" />} count={pendingAckCount} tone="amber">
-              Acknowledgements
-            </HeaderChipBtn>
             <HeaderChipBtn onClick={() => setPanel('timeoff')} icon={<CalendarOff className="w-4 h-4" />} count={pendingTimeOffCount} tone="amber">
               Time off
             </HeaderChipBtn>
@@ -353,14 +339,6 @@ const SchedulingTab: React.FC<{
           onDecision={(id, next) => decideTrade(id, next)}
           onApprove={(t) => approveTrade(t)}
           onOpenStaff={onOpenStaff}
-        />
-      )}
-
-      {panel === 'acks' && (
-        <AcknowledgementsPanel
-          onClose={() => setPanel(null)}
-          onOpenStaff={onOpenStaff}
-          onOpenShift={(id) => { setPanel(null); setDetailShiftId(id); }}
         />
       )}
 
@@ -1381,59 +1359,6 @@ const PublishReviewModal: React.FC<{ onClose: () => void; onPublish: () => void 
 };
 
 // ============================================================
-//  Acknowledgements panel
-// ============================================================
-
-const AcknowledgementsPanel: React.FC<{ onClose: () => void; onOpenStaff: (id: string) => void; onOpenShift: (id: string) => void }> = ({ onClose, onOpenStaff, onOpenShift }) => {
-  const { acknowledgements, staffName } = useStaffHub();
-  const pending = acknowledgements.filter((a) => a.status === 'Pending');
-  const resolved = acknowledgements.filter((a) => a.status === 'Acknowledged' || a.status === 'Cannot work');
-
-  return (
-    <SlideoutShell onClose={onClose} widthClass="max-w-[500px]" ariaLabel="Acknowledgements">
-      <div className="p-6">
-        <div className="flex items-start justify-between mb-1">
-          <div>
-            <div className="text-[11px] font-black tracking-widest text-amber-600">SCHEDULE ACKNOWLEDGEMENTS</div>
-            <h3 className="font-display font-black text-2xl tracking-tight text-charcoal mt-1">Confirmations</h3>
-            <p className="text-sm text-slate-500 mt-1">Staff must confirm published shift changes.</p>
-          </div>
-          <CloseBtn onClick={onClose} />
-        </div>
-
-        <div className="text-[11px] font-black tracking-widest text-slate-500 mt-6 mb-2">PENDING ({pending.length})</div>
-        <div className="space-y-2 mb-6">
-          {pending.length === 0 && <div className="text-sm text-slate-400">Everyone has responded.</div>}
-          {pending.map((a) => (
-            <div key={a.id} className="rounded-xl border border-amber-100 bg-amber-50/60 p-3">
-              <button onClick={() => onOpenStaff(a.staffId)} className="text-sm font-bold text-charcoal hover:text-[#0D9488]">{staffName(a.staffId)}</button>
-              <div className="text-xs text-slate-600 mt-0.5">{a.changeSummary}</div>
-              <button onClick={() => onOpenShift(a.shiftId)} className="text-[11px] font-bold text-[#0D9488] mt-1">View shift →</button>
-            </div>
-          ))}
-        </div>
-
-        {resolved.length > 0 && (
-          <>
-            <div className="text-[11px] font-black tracking-widest text-slate-500 mb-2">RESOLVED</div>
-            <div className="space-y-2">
-              {resolved.map((a) => (
-                <div key={a.id} className="rounded-xl border border-slate-100 p-3 flex items-center justify-between text-sm">
-                  <span className="text-charcoal font-bold">{staffName(a.staffId)}</span>
-                  <span className={`text-[11px] font-black tracking-widest px-2 py-0.5 rounded-full ${a.status === 'Acknowledged' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                    {a.status.toUpperCase()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </SlideoutShell>
-  );
-};
-
-// ============================================================
 //  Primitives
 // ============================================================
 
@@ -1484,25 +1409,6 @@ const SlideRow: React.FC<{ label: string; value: string; label2: string; value2:
     </div>
   </div>
 );
-
-const HeaderChipBtn: React.FC<{
-  onClick: () => void;
-  icon: React.ReactNode;
-  count?: number;
-  tone: 'amber' | 'teal';
-  children: React.ReactNode;
-}> = ({ onClick, icon, count = 0, tone, children }) => {
-  const badge = tone === 'amber' ? 'bg-amber-500' : 'bg-[#0D9488]';
-  return (
-    <button onClick={onClick} className="relative inline-flex items-center gap-2 h-11 px-5 rounded-full bg-white border border-slate-200 text-charcoal font-bold text-sm hover:bg-slate-50">
-      {icon}
-      {children}
-      {count > 0 && (
-        <span className={`ml-1 min-w-[20px] h-5 px-1.5 rounded-full text-white text-[11px] font-black flex items-center justify-center ${badge}`}>{count}</span>
-      )}
-    </button>
-  );
-};
 
 // ============================================================
 //  Time-off approval panel
@@ -1706,9 +1612,9 @@ const TradeSide: React.FC<{ label: string; name?: string; shift?: Shift; placeho
 //  Propose trade modal
 // ============================================================
 
-export const ProposeTradeModal: React.FC<{
+const ProposeTradeModal: React.FC<{
   shift: Shift;
-  shifts: TradeCandidate[];
+  shifts: Shift[];
   onClose: () => void;
   onSubmit: (req: Omit<TradeRequest, 'id' | 'status' | 'proposedAt'>) => void;
 }> = ({ shift, shifts, onClose, onSubmit }) => {

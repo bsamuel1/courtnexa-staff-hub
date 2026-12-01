@@ -37,6 +37,13 @@ class HubApiTests(TestCase):
         self.assertEqual(self.send("addManagerNote", {"staffId": self.admin.pk, "note": "Hello"}).status_code, 403)
         self.assertFalse(ManagerNote.objects.exists())
 
+    def test_manager_bookmark_and_retired_employee_routes(self):
+        self.sign_in(self.admin)
+        self.assertRedirects(self.client.get("/demo/staff-hub"), "/", fetch_redirect_response=False)
+        for path in ("/employee/", "/demo/staff-hub/employee", "/demo/staff-hub/employee/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+
     def test_audit_and_concurrent_session_revisions(self):
         self.sign_in(self.admin)
         self.assertEqual(self.client.get("/api/v1/hub/").json()["revision"], 0)

@@ -1,9 +1,3 @@
-// ============================================================
-//  Staff Hub — shared domain types
-//  Single source of truth for every entity the Staff Hub and
-//  Employee Portal read from and write to.
-// ============================================================
-
 export type Department = 'Member Services' | 'Racquet Sports' | 'Facility Operations';
 export type Role = 'Admin' | 'Manager' | 'Trainer' | 'Staff';
 export type AvatarTone = 'teal' | 'sky' | 'violet' | 'amber' | 'slate';
@@ -219,17 +213,5 @@ export type ActivityEntry = {
   who: string;
   what: string;
   when: string;
-  entity?: ActivityEntity;
-};
-
-export type NotificationKind = 'schedule' | 'task' | 'trade' | 'timeoff' | 'logbook' | 'checklist';
-
-export type PortalNotification = {
-  id: string;
-  kind: NotificationKind;
-  title: string;
-  body: string;
-  createdAt: string;
-  read: boolean;
   entity?: ActivityEntity;
 };
