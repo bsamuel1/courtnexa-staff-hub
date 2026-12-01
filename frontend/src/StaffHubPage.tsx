@@ -43,7 +43,7 @@ const StaffHubPage: React.FC = () => {
             Notifications
           </HeaderChipBtn>
           <HeaderChipBtn onClick={() => setInviteOpen(true)} icon={<UserPlus aria-hidden="true" size={16} />} tone="teal">
-            Invite Staff
+            Manage &amp; Invite Staff
           </HeaderChipBtn>
         </div>
       </div>
