@@ -70,7 +70,7 @@ class StaffHubIntegrationTests(TestCase):
         self.command(self.nina, week, "assignStaffToOpenShift", {"shiftId": "sh-4", "staffId": "nc"}, expected_status=400)
         self.assertEqual(self.by_id(self.hub(self.manager, week), "shifts", "sh-4")["employeeId"], "ep")
 
-    def test_published_checklist_issue_becomes_logbook_task_for_employee(self):
+    def test_published_checklist_issue_notifies_assignees_and_one_completion_updates_all(self):
         week = self.new_week
         self.draft_shift("desk", "ep", "2:00 PM", "4:00 PM")
         instance = self.command(self.manager, week, "attachChecklistToShift",
@@ -86,15 +86,21 @@ class StaffHubIntegrationTests(TestCase):
         self.command(self.emily, week, "flagChecklistIssue", {**item, "issue": "Reception door sticks."})
         updated = self.command(self.emily, week, "toggleChecklistItem", {**item, "done": True})
         self.assertTrue(self.by_id(updated["state"], "checklistInstances", instance)["items"][0]["done"])
-        log = self.command(self.manager, week, "createLogbookFromChecklistIssue",
-                           {**item, "category": "Facility problem"})["result"]
-        self.command(self.manager, week, "updateLogbookEntry", {"id": log, "patch": {"assignedTo": "ep"}})
-        task = self.command(self.manager, week, "convertLogbookToTask", {"id": log})["result"]
-        portal = self.hub(self.emily, week)
-        self.assertEqual(self.by_id(portal, "tasks", task)["detail"], "Reception door sticks.")
-        self.assertEqual(self.by_id(portal, "logbook", log)["linkedTaskId"], task)
+        task = self.command(self.manager, week, "createTaskFromChecklistIssue",
+                            {**item, "assigneeIds": ["ep", "nc"]})["result"]
+        emily = self.hub(self.emily, week)
+        row = self.by_id(emily, "tasks", task)
+        self.assertEqual((row["detail"], row["assigneeIds"]), ("Reception door sticks.", ["ep", "nc"]))
+        for client, staff_id in ((self.emily, "ep"), (self.nina, "nc")):
+            notices = [n for n in self.hub(client, week)["taskNotifications"] if n["taskId"] == task]
+            self.assertEqual([(n["recipientId"], n["actorId"]) for n in notices], [(staff_id, "sj")])
+        notice = next(n for n in emily["taskNotifications"] if n["taskId"] == task)
+        self.command(self.manager, week, "markTaskNotificationRead", {"id": notice["id"]}, expected_status=404)
+        self.command(self.emily, week, "markTaskNotificationRead", {"id": notice["id"]})
         self.command(self.emily, week, "setTaskState", {"id": task, "state": "Done"})
-        self.assertEqual(self.by_id(self.hub(self.manager, week), "tasks", task)["bucket"], "Completed")
+        for client in (self.manager, self.emily, self.nina):
+            self.assertEqual(self.by_id(self.hub(client, week), "tasks", task)["bucket"], "Completed")
+
 
     def test_accepted_trade_changes_portal_ownership_only_after_manager_publishes(self):
         week = self.new_week

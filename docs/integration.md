@@ -1,6 +1,6 @@
 # Integrating the Staff Hub
 
-This reference application operates one club per database. The browser workspace serves club managers and admins. The Django API also exposes employee-scoped reads and commands for a live staff client. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions.
+This reference application operates one club per database. Managers and admins use the club workspace. Staff and trainers use the personal task list and assignment notifications. The Django API also exposes employee-scoped reads and commands for a live staff client. The live application's identity provider, table names, tenant boundaries, job roles and rates are open integration decisions.
 
 ## Where responsibilities live
 
@@ -8,11 +8,11 @@ This reference application operates one club per database. The browser workspace
 | --- | --- | --- |
 | `core` | Signed-in employee, staff directory, invitations, access checks, manager notes, revision and activity | Map the authenticated user to an active club staff membership. Replace role/department choices with club definitions. |
 | `scheduling` | Dated shifts, draft and published views, recurring instances, time off, trades, claims, acknowledgements and schedule templates | Map external staff and shift IDs. Preserve publication and assignment changes as atomic operations. |
-| `operations` | Tasks and assignees, logbook and comments, checklist templates and per-shift item snapshots | Adapt to live task/incident tables while keeping the source link and completion state. |
+| `operations` | Shared tasks, assignee memberships, personal task notifications, checklist templates and per-shift item snapshots | Map assignees to club staff and keep completion on the shared task. |
 | `frontend/src/staffHub/data/StaffHubContext.tsx` | Shared frontend state, command submission, revision conflicts and refresh | Keep the response fields stable or translate in this adapter. |
 | `core/views.py` | Session, authorized state projection, command gateway and error mapping | Bind HTTP to the live identity and club context. |
 
-A staff record has a stable string identifier and an optional link to a Django auth user. Active Admin and Manager users open the manager workspace. Staff and Trainer accounts can establish Django sessions for a staff client and use the employee API. A manager can request the employee projection for their own account with `view=employee`. Only Admin can grant Admin or change an Admin profile. Employee responses include colleague names and basic work details for a trade picker. Contact information, private notes, invite links and scheduling recommendations require the appropriate scope.
+A staff record has a stable string identifier and an optional link to a Django auth user. Active Admin and Manager users open the manager workspace. Staff and Trainer accounts open their own tasks and assignment notifications and use the employee-scoped API. A manager can request the employee projection for their own account with `view=employee`. Only Admin can grant Admin or change an Admin profile. Employee responses include colleague names and basic work details for a trade picker. Contact information, private notes, invite links and scheduling recommendations require the appropriate scope.
 
 ## HTTP contract
 
@@ -21,6 +21,7 @@ The browser uses same-origin Django sessions. Read the `csrftoken` cookie and in
 | Method and path | Request | Result |
 | --- | --- | --- |
 | GET `/api/v1/session/` | Current session | `authenticated`, `staffId`, `name`, `manager`, `timeZone` |
+| GET `/api/v1/revision/` | Current session | Current club revision, used to refresh visible lists after another person makes a change |
 | GET `/api/v1/hub/` | Optional `week` and `view=manager\|employee` | `week`, `revision`, roster, authorized schedule and operations collections |
 | GET `/api/v1/recommendations/` | Manager session, week, department, role, dayIndex, start, end and optional shiftId | Ranked staff suggestions for a proposed shift |
 | POST `/api/v1/commands/` | `name`, `payload`, `week`, `revision`, optional `view` | `result` (created ID where applicable) and refreshed `state` |
@@ -50,19 +51,26 @@ Use the revision from the current snapshot. The command, audit entry and revisio
 | Scheduling | `upsertShift`, `deleteShift`, `moveShiftToCell`, `swapShiftEmployees`, `duplicateShift`, `bulkUpdateShifts`, `bulkDeleteShifts`, `copyShiftsToDay`, `copyDepartmentToDepartment`, `assignStaffToOpenShift` |
 | Publication and reuse | `saveScheduleTemplate`, `applyScheduleTemplate`, `publishSchedule`, `unpublishSchedule`, `respondAcknowledgement` |
 | Leave and trades | `addTimeOffRequest`, `decideTimeOff`, `proposeTrade`, `decideTrade`, `approveTrade` |
-| Tasks | `addTask`, `updateTask`, `setTaskState` |
-| Logbook | `addLogbookEntry`, `updateLogbookEntry`, `addLogbookComment`, `convertLogbookToTask` |
-| Checklists | `addChecklistTemplate`, `updateChecklistTemplate`, `deleteChecklistTemplate`, `attachChecklistToShift`, `removeChecklistFromShift`, `toggleChecklistItem`, `flagChecklistIssue`, `createLogbookFromChecklistIssue`, `createTaskFromChecklistIssue` |
+| Tasks | `addTask`, `updateTask`, `setTaskState`, `markTaskNotificationRead` |
+| Checklists | `addChecklistTemplate`, `updateChecklistTemplate`, `deleteChecklistTemplate`, `attachChecklistToShift`, `removeChecklistFromShift`, `toggleChecklistItem`, `flagChecklistIssue`, `createTaskFromChecklistIssue` |
 
 The manager UI calls these endpoints through `frontend/src/staffHub/data/StaffHubContext.tsx`. A staff client can fetch `GET /api/v1/hub/?view=employee` and submit commands with the returned revision and its own session. The scoped response contains published assignments, open shifts, leave and trade requests, acknowledgements and assigned work. To respond to a schedule change, send `respondAcknowledgement` with `{"id": "<acknowledgement ID>", "next": "Acknowledged"}` or `"Cannot work"` as the response. Domain command handlers validate the payload and enforce ownership. The cross-role workflow tests exercise staff actions over HTTP. [Workflow tests](../operations/test_integration.py)
+
+## Task assignments and completion
+
+A manager can create a task with `{"task":{"title":"Inspect court lights","assigneeIds":["ep","nc"],"dueDate":"2026-12-03"}}`. To change membership, send `updateTask` with `{"id":"<task ID>","patch":{"assigneeIds":["ep","sj"]}}`. The array is the full desired set. Leave the field out of unrelated edits or supply an empty array to unassign everyone.
+
+Each added recipient gets an in-app notification in the same transaction. In the example, Sarah receives the new notification, Emily keeps her assignment and Nina loses access through her personal list. A recipient can mark a notification as read using its ID. This private read receipt can be retried and preserves the club revision so another user can finish an open edit. Notifications are private to the recipient, including when that person is a manager.
+
+Managers can complete any team task. Each assignee can complete or reopen a task on behalf of everyone. The personal list filters by assignment and uses the same shared state. Done tasks appear in Completed. The club time zone determines the due-date bucket. Undated tasks appear in Inbox, past dates in Overdue, today’s date in Today and future dates in Upcoming.
 
 ## Mapping the schema
 
 1. Establish a club-scoped identity mapping. Every selection and write in the integrated backend should carry the resolved club, including colleague lookup, approvals and employee reads. Scope the revision and any uniqueness constraints by club. Replace the local enrollment flow with the live invitation provider if needed.
 2. Map the roster, departments and role permissions. The reference keeps recurring availability preferences, explicit unavailability and certifications on the staff profile. Private manager notes are separate rows.
 3. Map each shift to a calendar date, local start/end time, assignee, department, role, location and rate. Preserve the employee-visible version across draft edits. A recurring series creates dated shifts grouped by a series ID. A template is a reusable week pattern. A published shift grants access to the matching checklist instance.
-4. Preserve relationships when mapping operations. A logbook entry can produce one linked task. A flagged checklist item can produce a linked task and a linked logbook entry. Templates can be retired and retain historical checklist instances. Each instance keeps the labels and completion state that were in use when it was attached.
-5. Connect the manager **Notifications** panel to the selected week's schedule confirmations. The reference derives these from acknowledgement records created at publication and updated by the assigned employee. Email, SMS and push delivery would require separate integrations.
+4. Preserve the many-to-many task/staff relationship. A flagged checklist item can produce one linked task with multiple assignees. Templates can be retired and retain historical checklist instances. Each instance keeps the labels and completion state that were in use when it was attached.
+5. Connect **Notifications** to the signed-in recipient’s persisted task notifications. Managers also see the selected week’s schedule confirmations. External channels can consume the assignment event after the transaction commits.
 6. Run the existing tests against the live adapter using both manager and employee accounts. In particular, retain the draft/publication boundary, stale revision protection, conflict checks, ownership checks and duplicate-resistant escalation.
 
 ## Local configuration

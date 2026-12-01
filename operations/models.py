@@ -14,12 +14,6 @@ def choices(*values):
 
 PRIORITIES = choices("Low", "Normal", "High", "Urgent")
 TASK_STATES = choices("To Do", "In Progress", "Blocked", "Done")
-# The queue is retained while a task is complete so reopening restores its place.
-TASK_QUEUES = choices("Inbox", "Today", "Upcoming", "Outbox")
-LOG_CATEGORIES = choices(
-    "Member incident", "Facility problem", "POS/cash discrepancy", "Lost and found",
-    "Maintenance update", "VIP/member follow-up", "Note for next manager",
-)
 DEPARTMENTS = choices("All departments", "Member Services", "Racquet Sports", "Facility Operations")
 
 
@@ -72,49 +66,32 @@ class ChecklistItem(models.Model):
         ]
 
 
-class LogbookEntry(Record):
-    category = models.CharField(max_length=60, choices=LOG_CATEGORIES)
-    title = models.CharField(max_length=240)
-    body = models.TextField(blank=True)
-    author = models.ForeignKey("core.Staff", on_delete=models.PROTECT, related_name="authored_entries")
-    assigned_to = models.ForeignKey("core.Staff", on_delete=models.SET_NULL, null=True, blank=True,
-                                    related_name="assigned_entries")
-    status = models.CharField(max_length=30, choices=choices("Open", "In Progress", "Resolved"), default="Open")
-    priority = models.CharField(max_length=30, choices=PRIORITIES, default="Normal")
-    shift = models.ForeignKey("scheduling.Shift", null=True, blank=True, on_delete=models.SET_NULL)
-    issue_item = models.OneToOneField(ChecklistItem, null=True, blank=True, on_delete=models.SET_NULL)
-    created_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        ordering = ["-created_at", "pk"]
-
-
-class LogbookComment(Record):
-    entry = models.ForeignKey(LogbookEntry, related_name="comments", on_delete=models.CASCADE)
-    author = models.ForeignKey("core.Staff", on_delete=models.PROTECT)
-    body = models.TextField()
-    created_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        ordering = ["created_at", "pk"]
-
-
 class Task(Record):
     title = models.CharField(max_length=240)
     detail = models.TextField(blank=True)
     state = models.CharField(max_length=30, choices=TASK_STATES, default="To Do")
     priority = models.CharField(max_length=30, choices=PRIORITIES, default="Normal")
-    queue = models.CharField(max_length=30, choices=TASK_QUEUES, default="Inbox")
     labels = models.JSONField(default=list, blank=True)
     duration = models.CharField(max_length=80, blank=True)
     due_label = models.CharField(max_length=100, blank=True)
     due_date = models.DateField(null=True, blank=True)
-    assignee = models.ForeignKey("core.Staff", null=True, blank=True, on_delete=models.SET_NULL)
-    category = models.CharField(max_length=30, choices=choices("Sales", "Operations"), default="Operations")
+    assignees = models.ManyToManyField("core.Staff", blank=True, related_name="assigned_tasks")
     created_at = models.DateTimeField(default=timezone.now)
-    logbook = models.OneToOneField(LogbookEntry, null=True, blank=True, related_name="task", on_delete=models.SET_NULL)
     shift = models.ForeignKey("scheduling.Shift", null=True, blank=True, on_delete=models.SET_NULL)
     issue_item = models.OneToOneField(ChecklistItem, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+
+
+class TaskNotification(Record):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="notifications")
+    recipient = models.ForeignKey("core.Staff", on_delete=models.CASCADE, related_name="task_notifications")
+    actor = models.ForeignKey("core.Staff", on_delete=models.PROTECT, related_name="+")
+    title = models.CharField(max_length=240)
+    kind = models.CharField(max_length=12, choices=choices("assigned", "reassigned"))
+    created_at = models.DateTimeField(default=timezone.now)
+    read = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-created_at", "pk"]

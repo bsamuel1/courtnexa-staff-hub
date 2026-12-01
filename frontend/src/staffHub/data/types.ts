@@ -73,8 +73,7 @@ export type Shift = {
 
 export type TaskState = 'To Do' | 'In Progress' | 'Blocked' | 'Done';
 export type TaskPriority = 'Low' | 'Normal' | 'High' | 'Urgent';
-export type TaskBucket = 'Inbox' | 'Today' | 'Upcoming' | 'Completed' | 'Outbox';
-export type TaskCategory = 'Sales' | 'Operations';
+export type TaskBucket = 'Inbox' | 'Overdue' | 'Today' | 'Upcoming' | 'Completed';
 
 export type Task = {
   id: string;
@@ -86,13 +85,26 @@ export type Task = {
   labels: string[];
   duration: string;
   due: string;
-  dueDate?: string; // ISO-ish sortable date, when known
+  dueDate?: string | null;
   overdueDays?: number;
-  assigneeId: string | null;
-  category: TaskCategory;
+  assigneeIds: string[];
   createdAt: string;
-  linkedLogbookId?: string;
   linkedShiftId?: string;
+};
+
+export type TaskWrite = Pick<Task, 'title' | 'detail' | 'priority' | 'state' | 'assigneeIds' | 'dueDate'> & {
+  id?: string;
+};
+
+export type TaskNotification = {
+  id: string;
+  taskId: string;
+  title: string;
+  recipientId: string;
+  actorId: string;
+  createdAt: string;
+  read: boolean;
+  kind: 'assigned' | 'reassigned';
 };
 
 export type TimeOffStatus = 'Pending' | 'Approved' | 'Rejected';
@@ -135,39 +147,6 @@ export type Acknowledgement = {
   respondedAt?: string;
 };
 
-export type LogbookCategory =
-  | 'Member incident'
-  | 'Facility problem'
-  | 'POS/cash discrepancy'
-  | 'Lost and found'
-  | 'Maintenance update'
-  | 'VIP/member follow-up'
-  | 'Note for next manager';
-
-export type LogbookStatus = 'Open' | 'In Progress' | 'Resolved';
-
-export type LogbookComment = {
-  id: string;
-  authorId: string;
-  body: string;
-  at: string;
-};
-
-export type LogbookEntry = {
-  id: string;
-  category: LogbookCategory;
-  title: string;
-  body: string;
-  authorId: string;
-  assignedTo: string | null;
-  status: LogbookStatus;
-  priority: TaskPriority;
-  createdAt: string;
-  comments: LogbookComment[];
-  linkedTaskId?: string;
-  shiftId?: string;
-};
-
 export type ChecklistTemplateItem = { id: string; label: string };
 
 export type ChecklistTemplate = {
@@ -203,7 +182,6 @@ export type ActivityEntity =
   | { type: 'shift'; id: string }
   | { type: 'trade'; id: string }
   | { type: 'timeoff'; id: string }
-  | { type: 'logbook'; id: string }
   | { type: 'checklist'; id: string }
   | { type: 'staff'; id: string };
 

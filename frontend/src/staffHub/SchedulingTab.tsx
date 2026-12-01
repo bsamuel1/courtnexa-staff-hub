@@ -959,13 +959,22 @@ const ShiftDetailsSlideout: React.FC<{
 }> = ({ shift, onClose, onEdit, onDelete, onDuplicate, onPropose, onOpenStaff, onAssign }) => {
   const { calendar } = useStaffHub();
   const { dateLabel } = calendar;
-  const { staff, recommendations: byShift, checklistTemplates, checklistInstances, attachChecklistToShift, removeChecklistFromShift, toggleChecklistItem, flagChecklistIssue, createLogbookFromChecklistIssue, createTaskFromChecklistIssue } = useStaffHub();
+  const { staff, recommendations: byShift, checklistTemplates, checklistInstances, attachChecklistToShift, removeChecklistFromShift, toggleChecklistItem, flagChecklistIssue, createTaskFromChecklistIssue } = useStaffHub();
   const emp = staff.find((e) => e.id === shift.employeeId);
   const isConflict = shift.status === 'Conflict';
   const isOpen = !shift.employeeId;
   const checklist = checklistInstances.find((c) => c.id === shift.checklistInstanceId);
   const [templatePick, setTemplatePick] = React.useState('');
-  const [issueDraft, setIssueDraft] = React.useState<{ itemId: string; text: string } | null>(null);
+  const [issueDraft, setIssueDraft] = React.useState<{ itemId: string; text: string; assigneeIds: string[] } | null>(null);
+  async function saveIssue(createTask: boolean) {
+    if (!checklist || !issueDraft) return;
+    const item = checklist.items.find(row => row.id === issueDraft.itemId);
+    if (!item) return;
+    const issue = issueDraft.text.trim();
+    if (item.issue !== issue && !await flagChecklistIssue(checklist.id, item.id, issue)) return;
+    if (createTask && !await createTaskFromChecklistIssue(checklist.id, item.id, issueDraft.assigneeIds)) return;
+    setIssueDraft(null);
+  }
 
   const recommendations = (byShift[shift.id] ?? []).slice(0,3);
 
@@ -1058,7 +1067,9 @@ const ShiftDetailsSlideout: React.FC<{
                     </button>
                     <span className={`text-sm flex-1 ${item.done ? 'text-slate-400 line-through' : 'text-charcoal'}`}>{item.label}</span>
                     <button
-                      onClick={() => setIssueDraft(issueDraft?.itemId === item.id ? null : { itemId: item.id, text: item.issue ?? '' })}
+                      onClick={() => setIssueDraft(issueDraft?.itemId === item.id ? null : {
+                        itemId: item.id, text: item.issue ?? '', assigneeIds: emp?.active ? [emp.id] : [],
+                      })}
                       className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${item.issue ? 'bg-red-50 text-red-500' : 'hover:bg-slate-100 text-slate-400'}`}
                       title="Flag an issue"
                     >
@@ -1070,26 +1081,26 @@ const ShiftDetailsSlideout: React.FC<{
                   )}
                   {issueDraft?.itemId === item.id && (
                     <div className="mt-2 ml-7 space-y-2">
-                      <TextInput value={issueDraft.text} onChange={(v) => setIssueDraft({ itemId: item.id, text: v })} placeholder="What's wrong?" />
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => { flagChecklistIssue(checklist.id, item.id, issueDraft.text); setIssueDraft(null); }}
-                          className="h-8 px-3 rounded-full bg-red-500 text-white text-xs font-bold"
-                        >
-                          Flag issue
+                      <Field label="Issue"><TextInput value={issueDraft.text} onChange={text => setIssueDraft({...issueDraft, text})} placeholder="What's wrong?" /></Field>
+                      <details className="rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                        <summary className="cursor-pointer font-bold text-slate-600">Task assignees ({issueDraft.assigneeIds.length})</summary>
+                        <fieldset className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
+                          <legend className="sr-only">Task assignees</legend>
+                          {staff.filter(person => person.active).map(person => <label key={person.id} className="flex items-center gap-2 py-1">
+                            <input type="checkbox" className="accent-teal-700" checked={issueDraft.assigneeIds.includes(person.id)} onChange={event => {
+                              const ids = event.target.checked ? [...issueDraft.assigneeIds, person.id] : issueDraft.assigneeIds.filter(id => id !== person.id);
+                              setIssueDraft({...issueDraft, assigneeIds: ids});
+                            }} />{person.name}
+                          </label>)}
+                        </fieldset>
+                      </details>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" disabled={!issueDraft.text.trim() && !item.issue} onClick={() => void saveIssue(false)}
+                          className="h-8 px-3 rounded-full bg-red-500 disabled:opacity-50 text-white text-xs font-bold">
+                          {item.issue && !issueDraft.text.trim() ? 'Clear issue' : 'Flag issue'}
                         </button>
-                        <button
-                          onClick={() => { flagChecklistIssue(checklist.id, item.id, issueDraft.text); createLogbookFromChecklistIssue(checklist.id, item.id, 'Facility problem'); setIssueDraft(null); }}
-                          className="h-8 px-3 rounded-full bg-slate-100 text-charcoal text-xs font-bold"
-                        >
-                          + Logbook entry
-                        </button>
-                        <button
-                          onClick={() => { flagChecklistIssue(checklist.id, item.id, issueDraft.text); createTaskFromChecklistIssue(checklist.id, item.id, shift.employeeId); setIssueDraft(null); }}
-                          className="h-8 px-3 rounded-full bg-slate-100 text-charcoal text-xs font-bold"
-                        >
-                          + Task
-                        </button>
+                        <button type="button" disabled={!issueDraft.text.trim()} onClick={() => void saveIssue(true)}
+                          className="h-8 px-3 rounded-full bg-slate-100 disabled:opacity-50 text-charcoal text-xs font-bold">Create task</button>
                       </div>
                     </div>
                   )}

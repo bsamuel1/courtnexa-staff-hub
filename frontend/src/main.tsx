@@ -34,13 +34,7 @@ function App() {
     <main className="mx-auto max-w-[1480px] px-4 sm:px-8">
       {error && <div role="alert" className="my-8 rounded-xl bg-red-50 p-4 text-red-800">{error} <button className="font-bold underline" onClick={loadSession}>Try again</button></div>}
       {!session && !error && <p className="my-10 text-slate-500">Checking your session…</p>}
-      {session?.manager && <StaffHubProvider session={session}><StaffHubPage/></StaffHubProvider>}
-      {session && !session.manager && (
-        <section className="mx-auto my-12 max-w-lg rounded-2xl border border-slate-200 bg-white p-6">
-          <h1 className="text-xl font-bold">Manager access required</h1>
-          <p className="mt-2 text-sm text-slate-600">Staff Hub is available to managers and administrators. Sign out to use another account.</p>
-        </section>
-      )}
+      {session && <StaffHubProvider session={session}><StaffHubPage/></StaffHubProvider>}
     </main>
   </>;
 }

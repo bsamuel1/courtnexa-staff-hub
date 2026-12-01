@@ -1,6 +1,7 @@
 from datetime import date, time, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -8,7 +9,7 @@ from core.models import Staff
 from scheduling.models import PublishedShift, Shift
 
 from .commands import execute
-from .models import ChecklistInstance, ChecklistTemplate, LogbookEntry, Task
+from .models import ChecklistInstance, ChecklistTemplate, Task, TaskNotification
 from .selectors import state
 
 
@@ -31,41 +32,80 @@ class OperationsWorkflowTests(TestCase):
         actor = actor or self.manager
         return execute(name, payload, actor, self.week, actor.manages_hub)
 
-    def test_completion_and_reopening_preserve_queue_and_overdue(self):
+    def test_shared_completion_and_reopening_recompute_bucket_for_every_assignee(self):
         due = (timezone.localdate() - timedelta(days=2)).isoformat()
-        task = self.command("addTask", task={"title": "Call supplier", "assigneeId": self.employee.pk,
-                                            "dueDate": due, "bucket": "Outbox"})
+        task = self.command("addTask", task={"title": "Call supplier", "assigneeIds": [self.employee.pk, self.peer.pk],
+                                            "dueDate": due})
         self.command("setTaskState", self.employee, id=task, state="Done")
-        completed = state(self.employee, self.week, False)["tasks"][0]
-        self.assertEqual(completed["bucket"], "Completed")
-        self.assertNotIn("overdueDays", completed)
-        self.command("setTaskState", self.employee, id=task, state="Blocked")
+        for person in (self.manager, self.employee, self.peer):
+            completed = state(person, self.week, person.manages_hub)["tasks"][0]
+            self.assertEqual(completed["bucket"], "Completed")
+            self.assertEqual(set(completed["assigneeIds"]), {self.employee.pk, self.peer.pk})
+            self.assertNotIn("overdueDays", completed)
+        self.command("setTaskState", self.peer, id=task, state="Blocked")
         reopened = state(self.employee, self.week, False)["tasks"][0]
-        self.assertEqual((reopened["bucket"], reopened["overdueDays"]), ("Outbox", 2))
+        self.assertEqual((reopened["bucket"], reopened["overdueDays"]), ("Overdue", 2))
+
+    def test_undated_today_and_future_tasks_have_distinct_buckets(self):
+        today = timezone.localdate()
+        for due, bucket in ((None, "Inbox"), (today.isoformat(), "Today"), ((today + timedelta(days=1)).isoformat(), "Upcoming")):
+            task = self.command("addTask", task={"title": bucket, "dueDate": due})
+            self.assertEqual(Task.objects.get(pk=task).due_date, date.fromisoformat(due) if due else None)
+        tasks = state(self.manager, self.week, True)["tasks"]
+        self.assertEqual({row["title"]: row["bucket"] for row in tasks},
+                         {"Inbox": "Inbox", "Today": "Today", "Upcoming": "Upcoming"})
+        self.assertTrue(all("category" not in row for row in tasks))
+
+    def test_assignment_notifications_are_private_and_retries_do_not_repeat_them(self):
+        task = self.command("addTask", task={"title": "Check court", "assigneeIds": [self.employee.pk, self.employee.pk]})
+        self.assertEqual(TaskNotification.objects.filter(task_id=task).count(), 1)
+        self.assertEqual(state(self.manager, self.week, True)["taskNotifications"], [])
+        self.assertEqual(state(self.peer, self.week, False)["tasks"], [])
         with self.assertRaises(PermissionDenied):
             self.command("setTaskState", self.peer, id=task, state="Done")
-        self.assertEqual(state(self.peer, self.week, False)["tasks"], [])
-        with self.assertRaises(ValidationError):
-            self.command("updateTask", id=task, patch={"state": "Unknown"})
-        self.assertEqual(Task.objects.get(pk=task).state, "Blocked")
+        notice = state(self.employee, self.week, False)["taskNotifications"][0]
+        self.assertEqual((notice["recipientId"], notice["actorId"], notice["title"], notice["kind"]),
+                         (self.employee.pk, self.manager.pk, "Check court", "assigned"))
+        with self.assertRaises(TaskNotification.DoesNotExist):
+            self.command("markTaskNotificationRead", self.manager, id=notice["id"])
+        self.assertFalse(TaskNotification.objects.get(pk=notice["id"]).read)
+        self.command("markTaskNotificationRead", self.employee, id=notice["id"])
+        self.command("markTaskNotificationRead", self.employee, id=notice["id"])
+        self.assertTrue(state(self.employee, self.week, False)["taskNotifications"][0]["read"])
 
-    def test_log_handoff_comments_and_one_linked_task(self):
-        entry = self.command("addLogbookEntry", entry={"title": "Door latch", "category": "Facility problem",
-                                                       "assignedTo": self.employee.pk, "priority": "High",
-                                                       "authorId": self.peer.pk})
-        self.command("addLogbookComment", self.employee, id=entry, body="Checked the latch.", authorId=self.peer.pk)
-        self.command("updateLogbookEntry", self.employee, id=entry, patch={"status": "In Progress"})
-        first = self.command("convertLogbookToTask", id=entry)
-        self.assertEqual(self.command("convertLogbookToTask", id=entry), first)
-        result = state(self.employee, self.week, False)
-        self.assertEqual(result["logbook"][0]["authorId"], self.manager.pk)
-        self.assertEqual(result["logbook"][0]["comments"][0]["authorId"], self.employee.pk)
-        self.assertEqual(result["logbook"][0]["linkedTaskId"], first)
-        self.assertEqual(result["tasks"][0]["linkedLogbookId"], entry)
-        self.assertEqual(result["tasks"][0]["priority"], "High")
-        with self.assertRaises(PermissionDenied):
-            self.command("updateLogbookEntry", self.employee, id=entry, patch={"assignedTo": self.peer.pk})
-        self.assertEqual(state(self.peer, self.week, False)["logbook"], [])
+        for _ in range(2):
+            self.command("updateTask", id=task, patch={"title": "Check both courts", "assigneeIds": [self.peer.pk, self.employee.pk]})
+        peer_notices = state(self.peer, self.week, False)["taskNotifications"]
+        self.assertEqual([(n["kind"], n["title"]) for n in peer_notices], [("reassigned", "Check both courts")])
+        self.assertEqual(TaskNotification.objects.filter(recipient=self.employee).count(), 1)
+        self.command("updateTask", id=task, patch={"assigneeIds": [self.peer.pk]})
+        self.assertEqual(state(self.employee, self.week, False)["tasks"], [])
+        self.command("updateTask", id=task, patch={"assigneeIds": [self.employee.pk]})
+        self.assertEqual(TaskNotification.objects.filter(recipient=self.employee, read=False).count(), 1)
+
+    def test_invalid_assignments_roll_back_the_edit_and_duplicate_create_preserves_original(self):
+        task = self.command("addTask", task={"id": "test-key", "title": "Check courts", "assigneeIds": [self.peer.pk]})
+        self.assertEqual(task, "test-key")
+        with self.assertRaises(ValidationError):
+            self.command("updateTask", id=task, patch={"title": "Bad edit", "assigneeIds": [self.employee.pk, "missing"]})
+        with self.assertRaises(IntegrityError):
+            self.command("addTask", task={"id": "test-key", "title": "Different task", "assigneeIds": []})
+        record = Task.objects.get(pk=task)
+        self.assertEqual(record.title, "Check courts")
+        self.assertEqual(list(record.assignees.all()), [self.peer])
+        self.assertEqual(TaskNotification.objects.count(), 1)
+
+    def test_singular_assignment_inputs_are_rejected(self):
+        legacy = {"title": "Call supplier", "assigneeId": self.employee.pk}
+        with self.assertRaisesMessage(ValidationError, "Use assigneeIds"):
+            self.command("addTask", task=legacy)
+        task = self.command("addTask", task={"title": "Call supplier"})
+        with self.assertRaisesMessage(ValidationError, "Use assigneeIds"):
+            self.command("updateTask", id=task, patch=legacy)
+        with self.assertRaisesMessage(ValidationError, "Use assigneeIds"):
+            self.command("createTaskFromChecklistIssue", assigneeId=self.employee.pk)
+        self.assertEqual(Task.objects.count(), 1)
+        self.assertFalse(TaskNotification.objects.exists())
 
     def test_checklist_uses_published_version_and_preserves_history(self):
         instance = self.command("attachChecklistToShift", shiftId=self.shift.pk, templateId=self.template.pk)
@@ -80,12 +120,13 @@ class OperationsWorkflowTests(TestCase):
         self.command("toggleChecklistItem", self.employee, **args, done=True)
         self.assertIsNotNone(ChecklistInstance.objects.get(pk=instance).completed_at)
         self.command("flagChecklistIssue", self.employee, **args, issue="Latch sticks")
-        entry = self.command("createLogbookFromChecklistIssue", **args, category="Facility problem")
-        task = self.command("createTaskFromChecklistIssue", **args, assigneeId=self.employee.pk)
-        self.assertEqual(self.command("createLogbookFromChecklistIssue", **args, category="Facility problem"), entry)
-        self.assertEqual(self.command("createTaskFromChecklistIssue", **args, assigneeId=self.employee.pk), task)
-        self.assertEqual(LogbookEntry.objects.get(pk=entry).body, "Latch sticks")
-        self.assertEqual(Task.objects.get(pk=task).shift_id, self.shift.pk)
+        task = self.command("createTaskFromChecklistIssue", **args, assigneeIds=[self.employee.pk])
+        self.assertEqual(self.command("createTaskFromChecklistIssue", **args, assigneeIds=[self.employee.pk]), task)
+        record = Task.objects.get(pk=task)
+        self.assertEqual(record.detail, "Latch sticks")
+        self.assertEqual(record.shift_id, self.shift.pk)
+        self.assertEqual(list(record.assignees.all()), [self.employee])
+        self.assertEqual(TaskNotification.objects.filter(recipient=self.employee, task=record).count(), 1)
         self.command("updateChecklistTemplate", id=self.template.pk,
                      patch={"items": [{"id": "new", "label": "Inspect front door"}]})
         self.command("removeChecklistFromShift", shiftId=self.shift.pk)
@@ -120,6 +161,6 @@ class OperationsWorkflowTests(TestCase):
         with self.assertRaises(KeyError):
             self.command("unknownOperation")
         with self.assertRaises(ValidationError):
-            self.command("addLogbookEntry")
+            self.command("addTask")
         with self.assertRaises(ValidationError):
             self.command("addTask", task={"title": "  "})

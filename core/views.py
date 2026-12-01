@@ -87,6 +87,15 @@ def week_start(raw):
     return day - timedelta(days=day.weekday())
 
 
+@never_cache
+@require_GET
+def revision(request):
+    if not active_staff(request):
+        return JsonResponse({"error": "Sign in to the Staff Hub."}, status=401)
+    value = HubRevision.objects.filter(pk=1).values_list("value", flat=True).first()
+    return JsonResponse({"revision": value or 0})
+
+
 def snapshot(actor, week, manager, revision):
     from operations.selectors import state as operations_state
     from scheduling.selectors import state as scheduling_state
@@ -195,14 +204,17 @@ def commands(request):
             week = week_start(body.get("week"))
             manager = manager_view(actor, body.get("view"))
             revision, _ = HubRevision.objects.select_for_update().get_or_create(pk=1)
-            if revision.value != body["revision"]:
+            name, payload = body["name"], body["payload"]
+            # Reading a personal notice must not invalidate another person's task editor.
+            personal_receipt = name == "markTaskNotificationRead"
+            if not personal_receipt and revision.value != body["revision"]:
                 return JsonResponse({"error": "The hub changed. Review the refreshed data and try again.",
                                      "state": snapshot(actor, week, manager, revision.value)}, status=409)
-            name, payload = body["name"], body["payload"]
             result = dispatch(name, payload, actor, week, manager)
-            log_command(name, payload, result, actor)
-            revision.value += 1
-            revision.save(update_fields=["value"])
+            if not personal_receipt:
+                log_command(name, payload, result, actor)
+                revision.value += 1
+                revision.save(update_fields=["value"])
             return JsonResponse({"result": result, "state": snapshot(actor, week, manager, revision.value)})
     except (ValidationError, PermissionDenied, ObjectDoesNotExist, IntegrityError, KeyError,
             TypeError, ValueError, UnicodeDecodeError) as exc:

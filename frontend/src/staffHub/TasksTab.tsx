@@ -1,337 +1,264 @@
 import React from 'react';
-import {
-  Plus, Search, Users, CalendarDays, CheckCircle2, Circle, Inbox, Clock, Send, LayoutGrid, List,
-  TrendingUp, Settings2,
-} from 'lucide-react';
+import { AlertCircle, CalendarDays, CheckCircle2, Clock, Inbox, Plus, Search, Users } from 'lucide-react';
 import { useStaffHub } from './data/StaffHubContext';
-import { exportTasks } from './data/calendar';
-import type { Task, TaskBucket, TaskCategory, TaskPriority, TaskState } from './data/types';
+import { nextId } from './data/helpers';
+import type { StaffMember, Task, TaskBucket, TaskPriority, TaskState } from './data/types';
 import { CenterModalShell, CloseBtn, Field, Select, TextArea, TextInput } from './shared/ui';
 
-const CATEGORIES = ['All Tasks', 'Sales', 'Operations'] as const;
-const BUCKETS: TaskBucket[] = ['Inbox', 'Today', 'Upcoming', 'Completed', 'Outbox'];
-
+const BUCKETS = [
+  {name: 'Inbox', icon: Inbox},
+  {name: 'Overdue', icon: AlertCircle},
+  {name: 'Today', icon: CalendarDays},
+  {name: 'Upcoming', icon: Clock},
+  {name: 'Completed', icon: CheckCircle2},
+] as const;
+const PRIORITIES: TaskPriority[] = ['Low', 'Normal', 'High', 'Urgent'];
+const STATES: TaskState[] = ['To Do', 'In Progress', 'Blocked', 'Done'];
 const PRIORITY_STYLES: Record<TaskPriority, string> = {
-  Low: 'bg-slate-100 text-slate-500',
-  Normal: 'bg-sky-50 text-sky-600',
-  High: 'bg-amber-50 text-amber-600',
-  Urgent: 'bg-red-50 text-red-500',
+  Low: 'bg-slate-100 text-slate-600',
+  Normal: 'bg-sky-50 text-sky-700',
+  High: 'bg-amber-50 text-amber-700',
+  Urgent: 'bg-red-50 text-red-700',
+};
+const primaryButton = 'inline-flex h-11 items-center justify-center gap-2 rounded-full bg-teal-700 px-5 text-sm font-bold text-white hover:bg-teal-800';
+const secondaryButton = 'inline-flex h-11 items-center justify-center rounded-full border border-slate-200 px-5 text-sm font-bold hover:bg-slate-50';
+
+type Props = {
+  onOpenStaff?: (id: string) => void;
+  focusTaskId?: string | null;
+  onFocusHandled?: () => void;
 };
 
-const TasksTab: React.FC<{ onOpenStaff: (id: string) => void }> = ({ onOpenStaff }) => {
-  const { tasks, staffName } = useStaffHub();
-  const {notify} = useStaffHub();
-  const [cat, setCat] = React.useState<(typeof CATEGORIES)[number]>('All Tasks');
-  const [bucket, setBucket] = React.useState<TaskBucket>('Outbox');
-  const [layout, setLayout] = React.useState<'list' | 'grid'>('list');
+function matchesAssignee(task: Task, filter: string, me: string) {
+  if (filter === 'all') return true;
+  if (filter === 'unassigned') return !task.assigneeIds.length;
+  return task.assigneeIds.includes(filter === 'mine' ? me : filter.slice('person:'.length));
+}
+
+function dueLabel(task: Task) {
+  if (task.overdueDays) return task.overdueDays + (task.overdueDays === 1 ? ' day overdue' : ' days overdue');
+  return task.due || task.dueDate || 'No due date';
+}
+
+export default function TasksTab({onOpenStaff, focusTaskId, onFocusHandled}: Props) {
+  const {tasks, staff, session, notify} = useStaffHub();
+  const [filter, setFilter] = React.useState(session.manager ? 'all' : 'mine');
+  const [bucket, setBucket] = React.useState<TaskBucket>('Today');
   const [query, setQuery] = React.useState('');
-  const [newOpen, setNewOpen] = React.useState(false);
   const [detailId, setDetailId] = React.useState<string | null>(null);
+  const [editorId, setEditorId] = React.useState<string | null>(null);
+  const [savedId, setSavedId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (!session.manager) return;
     function quickAdd(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
-      if (document.querySelector('[role="dialog"]')) return;
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || document.querySelector('[role="dialog"]')) return;
       event.preventDefault();
-      setNewOpen(true);
+      setEditorId('new');
     }
     window.addEventListener('keydown', quickAdd);
     return () => window.removeEventListener('keydown', quickAdd);
-  }, []);
+  }, [session.manager]);
 
-  const bucketCounts = React.useMemo(() => {
-    return BUCKETS.reduce<Record<string, number>>((acc, b) => {
-      acc[b] = tasks.filter((t) => t.bucket === b).filter((t) => cat === 'All Tasks' || t.category === cat).length;
-      return acc;
-    }, {});
-  }, [cat, tasks]);
+  // Both entry points reveal the server-selected bucket, including after a due-date change.
+  React.useEffect(() => {
+    const id = focusTaskId || savedId;
+    if (!id) return;
+    const task = tasks.find(t => t.id === id);
+    if (task) {
+      setQuery('');
+      setBucket(task.bucket);
+      if (!matchesAssignee(task, filter, session.staffId)) setFilter(session.manager ? 'all' : 'mine');
+      setDetailId(focusTaskId ? id : null);
+      setEditorId(null);
+    } else {
+      notify('This task is no longer available.');
+    }
+    if (focusTaskId) onFocusHandled?.();
+    if (savedId) setSavedId(null);
+  }, [focusTaskId, savedId, tasks, session.staffId, session.manager, filter, onFocusHandled, notify]);
 
-  const filtered = tasks.filter((t) => {
-    if (cat !== 'All Tasks' && t.category !== cat) return false;
-    if (t.bucket !== bucket) return false;
-    if (!query) return true;
-    return t.title.toLowerCase().includes(query.toLowerCase());
-  });
+  const assigned = tasks.filter(task => matchesAssignee(task, filter, session.staffId));
+  const search = query.trim().toLocaleLowerCase();
+  const visible = assigned.filter(task => task.bucket === bucket && (!search ||
+    [task.title, task.detail, ...task.labels].some(text => text.toLocaleLowerCase().includes(search))));
+  const detail = tasks.find(task => task.id === detailId);
+  const editing = tasks.find(task => task.id === editorId);
+  const canOpenProfile = session.manager ? onOpenStaff : undefined;
+  const initialAssignees = filter === 'mine' ? [session.staffId] : filter.startsWith('person:') ? [filter.slice(7)] : [];
 
-  const outboxCount = tasks.filter((t) => t.bucket === 'Outbox').length;
-  const detailTask = tasks.find((t) => t.id === detailId) ?? null;
-
-  return (
-    <>
-      <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-4 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-          <div>
-            <h2 className="font-display font-black text-3xl tracking-tight text-charcoal">Tasks</h2>
-            <div className="text-sm text-slate-500 mt-1">
-              {outboxCount} tasks in outbox <span className="ml-3">Press <kbd className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono">Ctrl</kbd> <kbd className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono">K</kbd> to quick add</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => {exportTasks(tasks); notify('Task calendar downloaded.');}} disabled={!tasks.some(t => t.dueDate)}
-              title="Download dated tasks as a calendar file" className="inline-flex items-center gap-2 h-11 px-4 rounded-full bg-white border border-slate-200 text-charcoal font-bold text-sm hover:bg-slate-50 disabled:opacity-50">
-              <CalendarDays className="w-4 h-4" />
-              Export calendar
-            </button>
-            <button
-              onClick={() => setNewOpen(true)}
-              className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white font-bold text-sm shadow-sm hover:opacity-95"
-            >
-              <Plus className="w-4 h-4" />
-              New Task
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1 mb-5 border-b border-slate-100">
-          {CATEGORIES.map((c) => {
-            const active = cat === c;
-            return (
-              <button
-                key={c}
-                onClick={() => setCat(c)}
-                aria-pressed={active}
-                className={`inline-flex items-center gap-2 px-2 sm:px-5 h-11 -mb-px border-b-2 text-sm font-bold transition-colors ${
-                  active ? 'border-charcoal text-charcoal' : 'border-transparent text-slate-500 hover:text-charcoal'
-                }`}
-              >
-                {c === 'All Tasks' && <CheckCircle2 className="w-4 h-4" />}
-                {c === 'Sales' && <TrendingUp className="w-4 h-4" />}
-                {c === 'Operations' && <Settings2 className="w-4 h-4" />}
-                {c}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 mb-5">
-          {BUCKETS.map((b) => {
-            const active = bucket === b;
-            const count = bucketCounts[b] ?? 0;
-            const icon = {
-              Inbox: <Inbox className="w-4 h-4" />,
-              Today: <CalendarDays className="w-4 h-4" />,
-              Upcoming: <Clock className="w-4 h-4" />,
-              Completed: <CheckCircle2 className="w-4 h-4" />,
-              Outbox: <Send className="w-4 h-4" />,
-            }[b];
-            return (
-              <button
-                key={b}
-                onClick={() => setBucket(b)} aria-pressed={active}
-                className={`inline-flex items-center gap-2 h-10 px-4 rounded-full text-sm font-bold transition-all ${
-                  active ? 'bg-charcoal text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {icon}
-                {b} ({count})
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-3 mb-5">
-          <div className="flex-1 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search tasks…" aria-label="Search tasks"
-              className="w-full h-12 pl-11 pr-4 rounded-full bg-slate-50 border border-slate-100 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30"
-            />
-          </div>
-          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100 border border-slate-100">
-            <button aria-label="List view" aria-pressed={layout === 'list'} onClick={() => setLayout('list')} className={`w-9 h-9 rounded-full flex items-center justify-center ${layout === 'list' ? 'bg-charcoal text-white' : 'text-slate-500'}`}>
-              <List className="w-4 h-4" />
-            </button>
-            <button aria-label="Grid view" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')} className={`w-9 h-9 rounded-full flex items-center justify-center ${layout === 'grid' ? 'bg-charcoal text-white' : 'text-slate-500'}`}>
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className={layout === 'grid' ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : 'space-y-3'}>
-          {filtered.map((t) => (
-            <TaskRow key={t.id} t={t} assignee={staffName(t.assigneeId)} onOpen={() => setDetailId(t.id)} onOpenStaff={onOpenStaff} />
-          ))}
-          {filtered.length === 0 && <div className="text-sm text-slate-500 text-center py-10">No tasks match these filters.</div>}
-        </div>
-
+  return <>
+    <section className="rounded-3xl border border-slate-100 bg-white p-4 shadow-sm sm:p-6">
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <h2 className="font-display text-3xl font-black tracking-tight text-charcoal">Tasks</h2>
+        {session.manager && <button className={primaryButton} onClick={() => setEditorId('new')}>
+          <Plus size={16}/> New task
+        </button>}
       </div>
-
-      {newOpen && <NewTaskModal onClose={() => setNewOpen(false)} onCreated={(destination) => {
-        setCat('All Tasks'); setBucket(destination); setQuery(''); setNewOpen(false);
-      }} />}
-      {detailTask && (
-        <TaskDetailModal task={detailTask} onClose={() => setDetailId(null)} onOpenStaff={onOpenStaff} />
-      )}
-    </>
-  );
-};
-
-const TaskRow: React.FC<{ t: Task; assignee: string; onOpen: () => void; onOpenStaff: (id: string) => void }> = ({ t, assignee, onOpen, onOpenStaff }) => {
-  const { setTaskState } = useStaffHub();
-  return (
-    <div className="rounded-2xl border border-slate-100 bg-white hover:shadow-sm transition-shadow p-5 flex items-start gap-4">
-      <button
-        aria-label={`${t.state === 'Done' ? 'Reopen' : 'Complete'} ${t.title}`}
-        onClick={(e) => { e.stopPropagation(); setTaskState(t.id, t.state === 'Done' ? 'To Do' : 'Done'); }}
-        className="mt-1 w-6 h-6 rounded-full border-2 border-slate-300 hover:border-[#0D9488] flex items-center justify-center flex-shrink-0"
-      >
-        {t.state === 'Done' ? <CheckCircle2 className="w-5 h-5 text-[#0D9488]" /> : <Circle className="w-5 h-5 text-transparent" />}
-      </button>
-
-      <div className="flex-1 min-w-0">
-        <button className="w-full text-left" onClick={onOpen}>
-          <span className="flex flex-wrap items-center gap-2 mb-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">{t.state}</span>
-            <span className="text-slate-300">—</span>
-            <span className="font-bold text-charcoal">{t.title}</span>
-            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${PRIORITY_STYLES[t.priority]}`}>{t.priority}</span>
-          </span>
-          <span className="text-sm text-slate-500 line-clamp-2">{t.detail}</span>
-        </button>
-
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1 text-slate-500"><Clock className="w-3.5 h-3.5" /> {t.duration}</span>
-          {t.labels.map((l) => (
-            <span key={l} className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">{l}</span>
-          ))}
-          {t.overdueDays ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 border border-red-100 text-red-500 font-bold">
-              <CalendarDays className="w-3.5 h-3.5" />
-              {t.overdueDays}d overdue
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-slate-500"><CalendarDays className="w-3.5 h-3.5" /> {t.due || 'No due date'}</span>
-          )}
-          <button
-            disabled={!t.assigneeId} onClick={() => t.assigneeId && onOpenStaff(t.assigneeId)}
-            className="inline-flex items-center gap-1 text-slate-500 ml-auto hover:text-[#0D9488]"
-          >
-            <Users className="w-3.5 h-3.5" /> Assigned: <span className="font-bold text-charcoal">{assignee}</span>
-          </button>
+      <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Task buckets">
+        {BUCKETS.map(({name, icon: Icon}) => <button key={name} onClick={() => setBucket(name)} aria-pressed={name === bucket}
+          className={'inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold ' +
+            (name === bucket ? 'bg-charcoal text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')}>
+          <Icon size={16}/>{name} ({assigned.filter(t => t.bucket === name).length})
+        </button>)}
+      </div>
+      <div className="mb-5 flex flex-wrap gap-3">
+        <div className="relative min-w-[180px] flex-1">
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"/>
+          <input value={query} onChange={e => setQuery(e.target.value)} aria-label="Search tasks" placeholder="Search tasks…"
+            className="h-11 w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm"/>
         </div>
+        {session.manager && <select aria-label="Filter by assignee" value={filter} onChange={e => setFilter(e.target.value)}
+          className="h-11 max-w-full rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold">
+          <option value="mine">My tasks</option><option value="all">All staff</option><option value="unassigned">Unassigned</option>
+          <optgroup label="Staff members">
+            {staff.filter(person => person.id !== session.staffId).map(person =>
+              <option key={person.id} value={'person:' + person.id}>{person.name}</option>)}
+          </optgroup>
+        </select>}
+      </div>
+      {visible.length ? <ul className="space-y-3">
+        {visible.map(task => <li key={task.id}>
+          <TaskRow task={task} onOpen={() => setDetailId(task.id)} onOpenStaff={canOpenProfile}/>
+        </li>)}
+      </ul> : <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">
+        {query ? 'No tasks match your search.' : 'No tasks in ' + bucket + ' for this assignment filter.'}
+      </p>}
+    </section>
+    {detail && !editorId && <TaskDetails task={detail} onClose={() => setDetailId(null)} onEdit={() => setEditorId(detail.id)}/>}
+    {session.manager && (editorId === 'new' || editing) && <TaskEditor key={editorId} task={editing}
+      initialAssignees={initialAssignees} onClose={() => setEditorId(null)} onSaved={setSavedId}/>}
+  </>;
+}
+
+function CompletionCheckbox({task, label}: {task: Task; label: string}) {
+  const {setTaskState} = useStaffHub();
+  const [pending, setPending] = React.useState<boolean | null>(null);
+  async function change(checked: boolean) {
+    setPending(checked);
+    try { await setTaskState(task.id, checked ? 'Done' : 'To Do'); }
+    finally { setPending(null); }
+  }
+  return <input type="checkbox" checked={pending ?? (task.state === 'Done')} disabled={pending !== null}
+    aria-label={label} onChange={event => void change(event.target.checked)}
+    className="h-5 w-5 shrink-0 cursor-pointer accent-teal-700"/>;
+}
+
+function TaskRow({task, onOpen, onOpenStaff}: {task: Task; onOpen: () => void; onOpenStaff?: Props['onOpenStaff']}) {
+  const {staffName} = useStaffHub();
+  const done = task.state === 'Done';
+  return <article className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 sm:gap-4 sm:p-5">
+    <div className="mt-1"><CompletionCheckbox task={task} label={(done ? 'Reopen ' : 'Complete ') + task.title}/></div>
+    <div className="min-w-0 flex-1">
+      <button onClick={onOpen} className="mb-1 text-left font-bold text-charcoal hover:text-teal-700">{task.title}</button>
+      {task.detail && <p className="line-clamp-2 text-sm text-slate-600">{task.detail}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <span className="rounded-full bg-slate-100 px-2 py-1 font-semibold text-slate-600">{task.state}</span>
+        <span className={'rounded-full px-2 py-1 font-bold ' + PRIORITY_STYLES[task.priority]}>{task.priority}</span>
+        <span className={'inline-flex items-center gap-1 ' + (task.bucket === 'Overdue' ? 'font-bold text-red-700' : 'text-slate-500')}>
+          <CalendarDays size={14}/>{dueLabel(task)}
+        </span>
+        {task.duration && <span className="inline-flex items-center gap-1 text-slate-500"><Clock size={14}/>{task.duration}</span>}
+        {task.labels.map(label => <span key={label} className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">{label}</span>)}
+      </div>
+      <div aria-label="Assignees" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+        <Users size={14}/>{!task.assigneeIds.length && 'Unassigned'}
+        {task.assigneeIds.map(id => onOpenStaff
+          ? <button key={id} onClick={() => onOpenStaff(id)} className="rounded-full border border-slate-200 px-2 py-1 hover:border-teal-400">{staffName(id)}</button>
+          : <span key={id} className="rounded-full border border-slate-200 px-2 py-1">{staffName(id)}</span>)}
       </div>
     </div>
-  );
-};
+  </article>;
+}
 
-const NewTaskModal: React.FC<{ onClose: () => void; onCreated: (bucket: TaskBucket) => void }> = ({ onClose, onCreated }) => {
-  const { addTask, staff, calendar } = useStaffHub();
-  const [title, setTitle] = React.useState('');
-  const [detail, setDetail] = React.useState('');
-  const [priority, setPriority] = React.useState<TaskPriority>('Normal');
-  const [category, setCategory] = React.useState<TaskCategory>('Operations');
-  const [assigneeId, setAssigneeId] = React.useState<string>('');
-  const [due, setDue] = React.useState(calendar.today);
+function TaskDetails({task, onClose, onEdit}: {task: Task; onClose: () => void; onEdit: () => void}) {
+  const {session, staffName} = useStaffHub();
+  return <CenterModalShell onClose={onClose} widthClass="max-w-lg" ariaLabel="Task details">
+    <div className="mb-4 flex items-start justify-between gap-3">
+      <h3 className="font-display text-2xl font-black tracking-tight">{task.title}</h3>
+      <CloseBtn onClick={onClose}/>
+    </div>
+    {task.detail && <p className="mb-5 whitespace-pre-wrap text-sm text-slate-600">{task.detail}</p>}
+    <dl className="mb-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
+      <dt className="text-slate-500">Assignees</dt><dd>{task.assigneeIds.length ? task.assigneeIds.map(staffName).join(', ') : 'Unassigned'}</dd>
+      <dt className="text-slate-500">Due</dt><dd>{task.dueDate || task.due || 'No due date'}</dd>
+      <dt className="text-slate-500">Priority</dt><dd>{task.priority}</dd>
+      <dt className="text-slate-500">State</dt><dd>{task.state}</dd>
+    </dl>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+      <label className="inline-flex items-center gap-2 text-sm font-semibold">
+        <CompletionCheckbox task={task} label={'Completed: ' + task.title}/>
+        {task.assigneeIds.length > 1 ? 'Completed for all assignees' : 'Completed'}
+      </label>
+      {session.manager && <button className={secondaryButton} onClick={onEdit}>Edit task</button>}
+    </div>
+  </CenterModalShell>;
+}
 
-  async function createTask() {
-    const bucket = due ? (due <= calendar.today ? 'Today' : 'Upcoming') : 'Inbox';
-    const saved = await addTask({
-      title, detail, state: 'To Do', priority, bucket, labels: [], duration: '30m',
-      due, dueDate: due || undefined, assigneeId: assigneeId || null, category,
-    });
-    if (saved) onCreated(bucket);
+function Assignees({staff, selected, onChange}: {staff: StaffMember[]; selected: string[]; onChange: (ids: string[]) => void}) {
+  const [search, setSearch] = React.useState('');
+  const eligible = staff.filter(person => person.active || selected.includes(person.id));
+  const options = eligible.filter(person => person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim()));
+  return <fieldset className="min-w-0 rounded-2xl border border-slate-200 p-3">
+    <legend className="px-1 text-sm font-bold">Assignees ({selected.length})</legend>
+    {eligible.length > 6 && <input type="search" value={search} onChange={e => setSearch(e.target.value)} aria-label="Find assignee"
+      placeholder="Find a staff member…" className="mb-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"/>}
+    <div className="max-h-44 overflow-y-auto">
+      {options.map(person => <label key={person.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
+        <input type="checkbox" checked={selected.includes(person.id)} className="h-4 w-4 accent-teal-700"
+          onChange={e => onChange(e.target.checked ? [...selected, person.id] : selected.filter(id => id !== person.id))}/>
+        {person.name}{!person.active && ' (inactive)'}
+      </label>)}
+      {!options.length && <p className="px-2 py-1 text-sm text-slate-500">No staff members match.</p>}
+    </div>
+  </fieldset>;
+}
+
+function TaskEditor({task, initialAssignees, onClose, onSaved}: {
+  task?: Task; initialAssignees: string[]; onClose: () => void; onSaved: (id: string) => void;
+}) {
+  const {staff, calendar, addTask, updateTask} = useStaffHub();
+  // Keep the new id across retries if a response is lost after the server commits.
+  const [id] = React.useState(() => task?.id ?? nextId('task'));
+  const [title, setTitle] = React.useState(task?.title ?? '');
+  const [detail, setDetail] = React.useState(task?.detail ?? '');
+  const [priority, setPriority] = React.useState<TaskPriority>(task?.priority ?? 'Normal');
+  const [state, setState] = React.useState<TaskState>(task?.state ?? 'To Do');
+  const [dueDate, setDueDate] = React.useState(task ? task.dueDate ?? '' : calendar.today);
+  const [assigneeIds, setAssigneeIds] = React.useState(task?.assigneeIds ?? initialAssignees);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!title.trim()) return;
+    const fields = {title: title.trim(), detail, priority, state, dueDate: dueDate || null, assigneeIds};
+    const saved = task ? await updateTask(id, fields) : await addTask({id, ...fields});
+    if (saved) onSaved(id);
   }
 
-  return (
-    <CenterModalShell onClose={onClose} widthClass="max-w-lg" ariaLabel="New task">
-      <div className="flex items-start justify-between mb-6">
-        <h3 className="font-display font-black text-3xl tracking-tight text-charcoal">New task</h3>
-        <CloseBtn onClick={onClose} />
+  return <CenterModalShell onClose={onClose} widthClass="max-w-lg" ariaLabel={task ? 'Edit task' : 'New task'}>
+    <div className="mb-5 flex items-start justify-between gap-3">
+      <h3 className="font-display text-2xl font-black">{task ? 'Edit task' : 'New task'}</h3><CloseBtn onClick={onClose}/>
+    </div>
+    <form onSubmit={save} className="space-y-4">
+      <Field label="Title"><TextInput value={title} onChange={setTitle} placeholder="What needs to happen?"/></Field>
+      <Field label="Details"><TextArea value={detail} onChange={setDetail} rows={3}/></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Priority"><Select value={priority} onChange={value => setPriority(value as TaskPriority)}>
+          {PRIORITIES.map(value => <option key={value}>{value}</option>)}
+        </Select></Field>
+        <Field label="State"><Select value={state} onChange={value => setState(value as TaskState)}>
+          {STATES.map(value => <option key={value}>{value}</option>)}
+        </Select></Field>
       </div>
-      <div className="space-y-4">
-        <Field label="Title">
-          <TextInput value={title} onChange={setTitle} placeholder="What needs to happen?" />
-        </Field>
-        <Field label="Details">
-          <TextArea value={detail} onChange={setDetail} rows={3} placeholder="Add context…" />
-        </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Priority">
-            <Select value={priority} onChange={(v) => setPriority(v as TaskPriority)}>
-              {(['Low', 'Normal', 'High', 'Urgent'] as TaskPriority[]).map((p) => <option key={p} value={p}>{p}</option>)}
-            </Select>
-          </Field>
-          <Field label="Category">
-            <Select value={category} onChange={(v) => setCategory(v as TaskCategory)}>
-              <option value="Operations">Operations</option>
-              <option value="Sales">Sales</option>
-            </Select>
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Assignee">
-            <Select value={assigneeId} onChange={setAssigneeId}>
-              <option value="">Unassigned</option>
-              {staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
-          </Field>
-          <Field label="Due">
-            <input aria-label="Due date" type="date" value={due} onChange={e => setDue(e.target.value)}
-              className="w-full min-w-0 h-11 px-3 rounded-2xl bg-white border border-slate-200 text-sm text-charcoal" />
-          </Field>
-        </div>
+      <Field label="Due date">
+        <input type="date" aria-label="Due date" value={dueDate} onChange={e => setDueDate(e.target.value)}
+          className="h-11 w-full min-w-0 rounded-2xl border border-slate-200 px-3 text-sm"/>
+      </Field>
+      <Assignees staff={staff} selected={assigneeIds} onChange={setAssigneeIds}/>
+      <div className="flex justify-end gap-2">
+        <button type="button" className={secondaryButton} onClick={onClose}>Cancel</button>
+        <button type="submit" className={primaryButton} disabled={!title.trim()}>{task ? 'Save changes' : 'Create task'}</button>
       </div>
-      <div className="mt-6 flex items-center justify-end gap-3">
-        <button onClick={onClose} className="h-11 px-5 rounded-full text-charcoal font-bold text-sm hover:bg-slate-100">Cancel</button>
-        <button
-          disabled={!title.trim()}
-          onClick={createTask}
-          className={`h-11 px-6 rounded-full font-bold text-sm shadow-sm ${title.trim() ? 'bg-gradient-to-r from-[#2DD4BF] to-[#0D9488] text-white hover:opacity-95' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
-        >
-          Create task
-        </button>
-      </div>
-    </CenterModalShell>
-  );
-};
-
-const TaskDetailModal: React.FC<{ task: Task; onClose: () => void; onOpenStaff: (id: string) => void }> = ({ task, onClose, onOpenStaff }) => {
-  const { updateTask, setTaskState, staff, staffName } = useStaffHub();
-  return (
-    <CenterModalShell onClose={onClose} widthClass="max-w-lg" ariaLabel="Task detail">
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <span className={`inline-block text-[11px] font-bold px-2.5 py-1 rounded-full mb-2 ${PRIORITY_STYLES[task.priority]}`}>{task.priority}</span>
-          <h3 className="font-display font-black text-2xl tracking-tight text-charcoal">{task.title}</h3>
-        </div>
-        <CloseBtn onClick={onClose} />
-      </div>
-      <p className="text-sm text-slate-600 mb-4">{task.detail}</p>
-      <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 mb-4">
-        <div className="grid grid-cols-2 divide-x divide-slate-100">
-          <div className="p-4">
-            <div className="text-[10px] font-black tracking-widest text-slate-400 mb-1">STATE</div>
-            <Select value={task.state} onChange={(v) => setTaskState(task.id, v as TaskState)}>
-              {(['To Do', 'In Progress', 'Blocked', 'Done'] as const).map((s) => <option key={s} value={s}>{s}</option>)}
-            </Select>
-          </div>
-          <div className="p-4">
-            <div className="text-[10px] font-black tracking-widest text-slate-400 mb-1">ASSIGNEE</div>
-            <Select value={task.assigneeId ?? ''} onChange={(v) => updateTask(task.id, { assigneeId: v || null })}>
-              <option value="">Unassigned</option>
-              {staff.filter(s => s.active || s.id === task.assigneeId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
-          </div>
-        </div>
-        <div className="p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-black tracking-widest text-slate-400 mb-1">DUE</div>
-            <div className="text-sm font-bold text-charcoal">{task.due || 'No due date'}{task.overdueDays ? ` · ${task.overdueDays}d overdue` : ''}</div>
-          </div>
-          {task.assigneeId && (
-            <button onClick={() => { onClose(); onOpenStaff(task.assigneeId as string); }} className="text-xs font-bold text-[#0D9488]">
-              View {staffName(task.assigneeId)}'s profile →
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="flex items-center justify-end gap-3">
-        <button onClick={onClose} className="h-11 px-5 rounded-full text-charcoal font-bold text-sm hover:bg-slate-100">Close</button>
-      </div>
-    </CenterModalShell>
-  );
-};
-
-export default TasksTab;
+    </form>
+  </CenterModalShell>;
+}

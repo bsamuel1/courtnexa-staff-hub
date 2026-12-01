@@ -1,12 +1,11 @@
 """Translate relational operations records into the shared Staff Hub API schema."""
 from datetime import timedelta
 
-from django.db.models import Q
 from django.utils import timezone
 
 from scheduling.models import PublishedShift
 
-from .models import ChecklistInstance, ChecklistTemplate, LogbookEntry, Task
+from .models import ChecklistInstance, ChecklistTemplate, Task, TaskNotification
 
 
 def published_checklist_ids(actor, week):
@@ -15,45 +14,39 @@ def published_checklist_ids(actor, week):
             if snapshot.get("checklistInstanceId")}
 
 
-def task_data(task, today):
-    bucket = task.queue
+def task_bucket(task, today):
     if task.state == "Done":
-        bucket = "Completed"
-    elif task.due_date and bucket in ("Upcoming", "Today"):
-        bucket = "Upcoming" if task.due_date > today else "Today"
+        return "Completed"
+    if not task.due_date:
+        return "Inbox"
+    if task.due_date < today:
+        return "Overdue"
+    return "Today" if task.due_date == today else "Upcoming"
+
+
+def task_data(task, today):
     due = task.due_label
     if task.due_date:
         due = "Today" if task.due_date == today else task.due_date.isoformat()
     result = {
         "id": task.pk, "title": task.title, "detail": task.detail, "state": task.state,
-        "priority": task.priority, "bucket": bucket, "labels": task.labels, "duration": task.duration,
-        "due": due, "assigneeId": task.assignee_id, "category": task.category,
+        "priority": task.priority, "bucket": task_bucket(task, today), "labels": task.labels, "duration": task.duration,
+        "due": due, "assigneeIds": sorted(person.pk for person in task.assignees.all()),
         "createdAt": task.created_at.isoformat(),
     }
     if task.due_date:
         result["dueDate"] = task.due_date.isoformat()
         if task.state != "Done" and task.due_date < today:
             result["overdueDays"] = (today - task.due_date).days
-    if task.logbook_id:
-        result["linkedLogbookId"] = task.logbook_id
     if task.shift_id:
         result["linkedShiftId"] = task.shift_id
     return result
 
 
-def entry_data(entry):
-    result = {
-        "id": entry.pk, "title": entry.title, "body": entry.body, "category": entry.category,
-        "status": entry.status, "priority": entry.priority, "assignedTo": entry.assigned_to_id,
-        "authorId": entry.author_id, "createdAt": entry.created_at.isoformat(),
-        "comments": [{"id": c.pk, "body": c.body, "authorId": c.author_id, "at": c.created_at.isoformat()}
-                     for c in entry.comments.all()],
-    }
-    if linked := getattr(entry, "task", None):
-        result["linkedTaskId"] = linked.pk
-    if entry.shift_id:
-        result["shiftId"] = entry.shift_id
-    return result
+def notification_data(notice):
+    return {"id": notice.pk, "taskId": notice.task_id, "title": notice.title,
+            "recipientId": notice.recipient_id, "actorId": notice.actor_id, "kind": notice.kind,
+            "read": notice.read, "createdAt": notice.created_at.isoformat()}
 
 
 def template_data(template):
@@ -78,22 +71,20 @@ def instance_data(instance, staff_id):
 
 
 def state(actor, week, manager):
-    tasks = Task.objects.all()
-    entries = LogbookEntry.objects.select_related("task").prefetch_related("comments")
+    tasks = Task.objects.prefetch_related("assignees")
     instances = ChecklistInstance.objects.select_related("shift").prefetch_related("items").order_by("created_at", "pk")
     templates = ChecklistTemplate.objects.filter(archived=False)
     if manager:
         instances = instances.filter(attached=True, shift__in_draft=True,
                                      shift__date__range=(week, week + timedelta(days=6)))
     else:
-        tasks = tasks.filter(assignee=actor)
-        entries = entries.filter(Q(assigned_to=actor) | Q(author=actor))
+        tasks = tasks.filter(assignees=actor)
         instances = instances.filter(pk__in=published_checklist_ids(actor, week))
         templates = templates.none()
     today = timezone.localdate()
     return {
         "tasks": [task_data(task, today) for task in tasks],
-        "logbook": [entry_data(entry) for entry in entries],
+        "taskNotifications": [notification_data(row) for row in TaskNotification.objects.filter(recipient=actor)],
         "checklistTemplates": [template_data(template) for template in templates],
         "checklistInstances": [instance_data(instance, instance.shift.employee_id if manager else actor.pk)
                                for instance in instances],

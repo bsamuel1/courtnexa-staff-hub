@@ -6,7 +6,7 @@ from .models import Activity
 
 def log_command(name, payload, result, actor):
     kind = None
-    for term, entity in (("scheduleTemplate", "shift"), ("checklist", "checklist"), ("logbook", "logbook"),
+    for term, entity in (("scheduleTemplate", "shift"), ("checklist", "checklist"),
                          ("task", "task"), ("timeoff", "timeoff"), ("trade", "trade"),
                          ("shift", "shift"), ("staff", "staff"), ("managerNote", "staff")):
         if term.lower() in name.lower():

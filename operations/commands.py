@@ -2,14 +2,14 @@
 from datetime import date, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from core.models import Staff
 from scheduling.models import Shift
 
 from . import validation
-from .models import ChecklistInstance, ChecklistItem, ChecklistTemplate, LogbookComment, LogbookEntry, Task
+from .models import ChecklistInstance, ChecklistItem, ChecklistTemplate, Task, TaskNotification
 from .selectors import published_checklist_ids
 
 
@@ -19,10 +19,20 @@ def save(record):
     return record.pk
 
 
-def active_staff(staff_id):
-    if staff_id is None:
-        return None
-    return Staff.objects.get(pk=validation.identifier(staff_id, "staff ID"), active=True)
+def replace_assignees(task, values, actor):
+    if not isinstance(values, list):
+        raise ValidationError("assigneeIds must be an array of staff IDs.")
+    requested = {validation.identifier(value, "assignee ID") for value in values}
+    previous = set(task.assignees.values_list("pk", flat=True))
+    added = requested - previous
+    if len(added) != Staff.objects.filter(pk__in=added, active=True).count():
+        raise ValidationError("Choose active staff members for new assignments.")
+    task.assignees.set(requested)
+    kind = "reassigned" if previous else "assigned"
+    TaskNotification.objects.bulk_create([
+        TaskNotification(task=task, title=task.title, recipient_id=staff_id, actor=actor, kind=kind)
+        for staff_id in sorted(added)
+    ])
 
 
 def assign_text(record, data, fields, optional=()):
@@ -31,37 +41,30 @@ def assign_text(record, data, fields, optional=()):
             setattr(record, attr, validation.text(data[key], key, required=key not in optional))
 
 
-def write_task(task, data):
+def write_task(task, data, actor):
+    if "assigneeId" in data:
+        raise ValidationError("Use assigneeIds with an array of staff IDs.")
     assign_text(task, data, {"title": "title", "detail": "detail", "state": "state",
-                             "priority": "priority", "duration": "duration", "category": "category",
+                             "priority": "priority", "duration": "duration",
                              "due": "due_label"}, optional={"detail", "duration", "due"})
     if "labels" in data:
         task.labels = validation.strings(data["labels"], "labels")
-    if "bucket" in data:
-        if data["bucket"] == "Completed":
-            if task.state != "Done":
-                raise ValidationError("Only completed tasks can be placed in Completed.")
-        else:
-            task.queue = validation.text(data["bucket"], "bucket")
-    if "assigneeId" in data:
-        task.assignee = active_staff(data["assigneeId"])
     if "dueDate" in data:
         explicit = data["dueDate"]
         try:
             task.due_date = date.fromisoformat(explicit) if explicit is not None else None
+            if "due" not in data:
+                task.due_label = explicit or ""
         except (ValueError, TypeError):
             raise ValidationError("Use YYYY-MM-DD for dueDate.") from None
     elif "due" in data:
         task.due_date = validation.due_date(task.due_label, timezone.localdate())
-    return save(task)
-
-
-def write_entry(entry, data):
-    assign_text(entry, data, {"title": "title", "body": "body", "category": "category",
-                              "status": "status", "priority": "priority"}, optional={"body"})
-    if "assignedTo" in data:
-        entry.assigned_to = active_staff(data["assignedTo"])
-    return save(entry)
+    creating = task._state.adding
+    task.full_clean()
+    task.save(force_insert=creating)
+    if "assigneeIds" in data:
+        replace_assignees(task, data["assigneeIds"], actor)
+    return task.pk
 
 
 def write_template(template, data):
@@ -98,12 +101,6 @@ class Operations:
             pk=self.key("shiftId"), in_draft=True, date__range=(self.week, self.week + timedelta(days=6))
         )
 
-    def entry(self):
-        entry = LogbookEntry.objects.select_for_update().get(pk=self.key())
-        if not self.manager and self.actor.pk not in (entry.assigned_to_id, entry.author_id):
-            raise PermissionDenied("This entry is assigned to another staff member.")
-        return entry
-
     def item(self):
         instance = ChecklistInstance.objects.select_for_update().get(pk=self.key("instanceId"))
         if self.manager:
@@ -114,44 +111,29 @@ class Operations:
         return ChecklistItem.objects.select_for_update().get(instance=instance, key=self.key("itemId"))
 
     def add_task(self):
-        return write_task(Task(), self.data("task"))
+        data = self.data("task")
+        task = Task()
+        if "id" in data:
+            task.pk = validation.identifier(data["id"])
+            if Task.objects.filter(pk=task.pk).exists():
+                raise IntegrityError("A task already uses that ID.")
+        return write_task(task, data, self.actor)
 
     def update_task(self):
         task = Task.objects.select_for_update().get(pk=self.key())
-        return write_task(task, self.data("patch"))
+        return write_task(task, self.data("patch"), self.actor)
 
     def set_task_state(self):
         task = Task.objects.select_for_update().get(pk=self.key())
-        if not self.manager and task.assignee_id != self.actor.pk:
-            raise PermissionDenied("Only the assignee or a manager can change this task.")
-        return write_task(task, {"state": self.payload.get("state")})
+        if not self.manager and not task.assignees.filter(pk=self.actor.pk).exists():
+            raise PermissionDenied("Only an assignee or a manager can change this task.")
+        return write_task(task, {"state": self.payload.get("state")}, self.actor)
 
-    def add_logbook(self):
-        data = self.data("entry")
-        entry = LogbookEntry(author=self.actor)
-        if data.get("shiftId"):
-            entry.shift = Shift.objects.get(pk=validation.identifier(data["shiftId"]), in_draft=True)
-        return write_entry(entry, data)
-
-    def update_logbook(self):
-        patch = self.data("patch")
-        if not self.manager and set(patch) != {"status"}:
-            raise PermissionDenied("Only managers can edit logbook details or assignments.")
-        return write_entry(self.entry(), patch)
-
-    def add_comment(self):
-        body = validation.text(self.payload.get("body"), "comment")
-        return save(LogbookComment(entry=self.entry(), author=self.actor, body=body))
-
-    def convert_logbook(self):
-        entry = self.entry()
-        existing = Task.objects.filter(logbook=entry).first()
-        if existing:
-            return existing.pk
-        task = Task(title=entry.title, detail=entry.body, priority=entry.priority, queue="Today",
-                    labels=["logbook"], duration="30m", due_date=timezone.localdate(),
-                    assignee=entry.assigned_to, logbook=entry, shift=entry.shift)
-        return save(task)
+    def mark_notification_read(self):
+        notice = TaskNotification.objects.select_for_update().get(pk=self.key(), recipient=self.actor)
+        if not notice.read:
+            notice.read = True
+            notice.save(update_fields=["read"])
 
     def add_template(self):
         return write_template(ChecklistTemplate(), self.data("tpl"))
@@ -197,43 +179,31 @@ class Operations:
         item.issue = validation.text(self.payload.get("issue"), "issue", required=False)
         item.save(update_fields=["issue"])
 
-    def issue_log(self):
-        item = self.item()
-        existing = LogbookEntry.objects.filter(issue_item=item).first()
-        if existing:
-            return existing.pk
-        entry = LogbookEntry(
-            issue_item=item, shift_id=item.instance.shift_id, author=self.actor, title=item.label[:240],
-            body=item.issue or f'Flagged during "{item.instance.template_name}" checklist.',
-            category=validation.text(self.payload.get("category"), "category"),
-        )
-        return save(entry)
-
     def issue_task(self):
+        if "assigneeId" in self.payload:
+            raise ValidationError("Use assigneeIds with an array of staff IDs.")
         item = self.item()
         existing = Task.objects.filter(issue_item=item).first()
         if existing:
             return existing.pk
         task = Task(
-            issue_item=item, shift_id=item.instance.shift_id, title=item.label[:240], queue="Today",
+            issue_item=item, shift_id=item.instance.shift_id, title=item.label[:240],
             detail=item.issue or f'Flagged during "{item.instance.template_name}" checklist.',
             labels=["checklist"], duration="20m", due_date=timezone.localdate(),
-            assignee=active_staff(self.payload.get("assigneeId")),
         )
-        return save(task)
+        return write_task(task, {"assigneeIds": self.payload.get("assigneeIds", [])}, self.actor)
 
 
 COMMANDS = {
     "addTask": Operations.add_task, "updateTask": Operations.update_task, "setTaskState": Operations.set_task_state,
-    "addLogbookEntry": Operations.add_logbook, "updateLogbookEntry": Operations.update_logbook,
-    "addLogbookComment": Operations.add_comment, "convertLogbookToTask": Operations.convert_logbook,
+    "markTaskNotificationRead": Operations.mark_notification_read,
     "addChecklistTemplate": Operations.add_template, "updateChecklistTemplate": Operations.update_template,
     "deleteChecklistTemplate": Operations.delete_template, "attachChecklistToShift": Operations.attach_checklist,
     "removeChecklistFromShift": Operations.remove_checklist, "toggleChecklistItem": Operations.toggle_item,
-    "flagChecklistIssue": Operations.flag_issue, "createLogbookFromChecklistIssue": Operations.issue_log,
+    "flagChecklistIssue": Operations.flag_issue,
     "createTaskFromChecklistIssue": Operations.issue_task,
 }
-EMPLOYEE_COMMANDS = {"setTaskState", "toggleChecklistItem", "flagChecklistIssue", "updateLogbookEntry", "addLogbookComment"}
+EMPLOYEE_COMMANDS = {"setTaskState", "toggleChecklistItem", "flagChecklistIssue", "markTaskNotificationRead"}
 
 
 @transaction.atomic

@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .commands import snapshot_items
-from .models import ChecklistInstance, ChecklistTemplate, LogbookComment, LogbookEntry, Task
+from .models import ChecklistInstance, ChecklistTemplate, Task
 from .validation import due_date
 
 
@@ -39,25 +39,16 @@ def seed(data, week):
         })
         if created:
             snapshot_items(instance, row["items"])
-    for row in data["INITIAL_LOGBOOK"]:
-        entry, _ = LogbookEntry.objects.get_or_create(pk=row["id"], defaults={
-            "category": row["category"], "title": row["title"], "body": row["body"], "author_id": row["authorId"],
-            "assigned_to_id": row["assignedTo"], "status": row["status"], "priority": row["priority"],
-            "created_at": demo_time(row["createdAt"], week), "shift_id": row.get("shiftId"),
-        })
-        for comment in row.get("comments", []):
-            LogbookComment.objects.get_or_create(pk=comment["id"], defaults={
-                "entry": entry, "author_id": comment["authorId"], "body": comment["body"],
-                "created_at": demo_time(comment["at"], week),
-            })
     for row in data["INITIAL_TASKS"]:
         due = due_date(row["due"], today)
         if row.get("overdueDays"):
             due = today - timedelta(days=row["overdueDays"])
-        Task.objects.get_or_create(pk=row["id"], defaults={
+        task, created = Task.objects.get_or_create(pk=row["id"], defaults={
             "title": row["title"], "detail": row["detail"], "state": row["state"], "priority": row["priority"],
-            "queue": row["bucket"] if row["bucket"] != "Completed" else "Inbox", "labels": row["labels"],
+            "labels": row["labels"],
             "duration": row["duration"], "due_label": row["due"], "due_date": due,
-            "assignee_id": row["assigneeId"], "category": row["category"], "created_at": demo_time(row["createdAt"], week),
-            "logbook_id": row.get("linkedLogbookId"), "shift_id": row.get("linkedShiftId"),
+            "created_at": demo_time(row["createdAt"], week),
+            "shift_id": row.get("linkedShiftId"),
         })
+        if created:
+            task.assignees.set(row["assigneeIds"])

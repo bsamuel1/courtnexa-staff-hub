@@ -1,4 +1,4 @@
-import type { Department, Task } from './types';
+import type { Department } from './types';
 
 export const WEEK_DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 export const CLUB_LOCATION = 'Calgary Padel Club';
@@ -38,22 +38,4 @@ export function calendar(week: string, timeZone?: string, now = new Date()) {
     now: { dayIndex: index, hour: Number(part('hour')) + Number(part('minute')) / 60,
       label: now.toLocaleString('en-US', {timeZone, weekday:'long', hour:'numeric', minute:'2-digit'}) },
   };
-}
-
-function escapeCalendar(value: string) {
-  return value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, '\\$&');
-}
-function downloadCalendar(events: string[], filename: string) {
-  const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CourtNexa//Staff Hub//EN', ...events,'END:VCALENDAR'];
-  const href = URL.createObjectURL(new Blob([lines.join('\r\n') + '\r\n'], {type:'text/calendar;charset=utf-8'}));
-  const link = document.createElement('a');
-  link.href = href; link.download = filename; link.click();
-  setTimeout(() => URL.revokeObjectURL(href), 1000);
-}
-function stamp() { return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''); }
-export function exportTasks(tasks: Task[]) {
-  const events = tasks.filter((t) => t.dueDate).flatMap((t) => ['BEGIN:VEVENT','UID:task-'+t.id+'@courtnexa','DTSTAMP:'+stamp(),
-    'DTSTART;VALUE=DATE:'+t.dueDate!.slice(0,10).replace(/-/g,''),'SUMMARY:'+escapeCalendar(t.title),
-    'DESCRIPTION:'+escapeCalendar(t.detail),'END:VEVENT']);
-  downloadCalendar(events, 'staff-tasks.ics');
 }

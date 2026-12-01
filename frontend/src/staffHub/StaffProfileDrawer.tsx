@@ -8,10 +8,10 @@ import { DEPARTMENTS, WEEK_DAYS } from './data/calendar';
 import type { Department, Role } from './data/types';
 import { allowedRoles, AvailabilityFields, BlockedFields, CertificationFields, blockedLabel, DAY_LABELS } from './StaffProfileFields';
 
-const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void }> = ({ staffId, onClose }) => {
+const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void; onOpenTask?: (id: string) => void }> = ({ staffId, onClose, onOpenTask }) => {
   const { calendar } = useStaffHub();
   const { numbers } = calendar;
-  const { getStaff, shifts, tasks, timeOff, checklistInstances, activity, addManagerNote, session } = useStaffHub();
+  const { getStaff, staffName, shifts, tasks, setTaskState, timeOff, checklistInstances, activity, addManagerNote, session } = useStaffHub();
   const member = getStaff(staffId);
   const [editing, setEditing] = React.useState(false);
   const [noteDraft, setNoteDraft] = React.useState('');
@@ -25,7 +25,8 @@ const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void }> = (
   const upcomingShifts = shifts
     .filter((s) => s.employeeId === staffId)
     .sort((a, b) => a.dayIndex - b.dayIndex);
-  const currentTasks = tasks.filter((t) => t.assigneeId === staffId && t.state !== 'Done');
+  const assignedTasks = tasks.filter(task => task.assigneeIds.includes(staffId));
+  const completedTasks = assignedTasks.filter(task => task.state === 'Done');
   const timeOffHistory = timeOff.filter((t) => t.employeeId === staffId);
   const myChecklists = checklistInstances.filter((c) => c.staffId === staffId);
   const myActivity = activity.filter((a) => a.staffId === staffId).slice(0, 8);
@@ -134,19 +135,32 @@ const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void }> = (
               })}
             </div>
 
-            <SectionLabel>CURRENT TASKS ({currentTasks.length})</SectionLabel>
+            <SectionLabel>ASSIGNED TASKS ({assignedTasks.length})</SectionLabel>
             <div className="space-y-2 mb-4">
-              {currentTasks.length === 0 && <div className="text-xs text-slate-400">Nothing assigned right now.</div>}
-              {currentTasks.map((t) => (
-                <div key={t.id} className="rounded-xl border border-slate-100 p-3 text-sm flex items-center justify-between">
-                  <span className="font-bold text-charcoal">{t.title}</span>
-                  {t.overdueDays ? (
-                    <span className="text-[11px] font-bold text-red-500">{t.overdueDays}d overdue</span>
-                  ) : (
-                    <span className="text-[11px] text-slate-500">{t.due}</span>
-                  )}
-                </div>
-              ))}
+              {assignedTasks.length === 0 && <div className="text-xs text-slate-400">No assigned tasks.</div>}
+              {assignedTasks.length > 0 && <p className="text-xs text-slate-500">{completedTasks.length} of {assignedTasks.length} completed</p>}
+              {[...assignedTasks.filter(task => task.state !== 'Done'), ...completedTasks].map(task => {
+                const done = task.state === 'Done';
+                return <div key={task.id} className="flex items-start gap-3 rounded-xl border border-slate-100 p-3">
+                  <input type="checkbox" className="mt-1 h-4 w-4 flex-shrink-0 accent-teal-700" checked={done}
+                    disabled={!session.manager}
+                    aria-label={(done ? 'Reopen ' : 'Complete ') + task.title}
+                    onChange={event => void setTaskState(task.id, event.target.checked ? 'Done' : 'To Do')} />
+                  <div className="min-w-0 flex-1">
+                    {onOpenTask ? <button type="button" onClick={() => onOpenTask(task.id)}
+                      className="text-left text-sm font-bold text-teal-700 hover:underline">{task.title}</button>
+                      : <strong className="text-sm text-charcoal">{task.title}</strong>}
+                    {task.assigneeIds.length > 1 && <div className="mt-1 text-xs text-slate-600">
+                      Shared with {task.assigneeIds.filter(id => id !== staffId).map(staffName).join(', ')}
+                    </div>}
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className={done ? 'font-bold text-emerald-700' : 'text-slate-600'}>{done ? 'Completed' : task.state}</span>
+                      {!done && (task.overdueDays ? <span className="font-bold text-red-600">{task.overdueDays}d overdue</span>
+                        : <span className="text-slate-500">{task.due}</span>)}
+                    </div>
+                  </div>
+                </div>;
+              })}
             </div>
 
             <SectionLabel>TIME-OFF HISTORY</SectionLabel>

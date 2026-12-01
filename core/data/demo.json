@@ -319,95 +319,6 @@
       ]
     }
   ],
-  "INITIAL_LOGBOOK": [
-    {
-      "id": "lb-1",
-      "category": "Member incident",
-      "title": "Slip near Court 2 entrance",
-      "body": "Member reported a slip on wet flooring near Court 2. No injury, but the mat needs to be moved and a wet-floor sign added.",
-      "authorId": "mc",
-      "assignedTo": "db",
-      "status": "In Progress",
-      "priority": "High",
-      "createdAt": "Jul 19, 6:40 PM",
-      "comments": [
-        {
-          "id": "c1",
-          "authorId": "ps",
-          "body": "Signage is out — moved a spare from storage room B.",
-          "at": "Jul 19, 7:10 PM"
-        }
-      ]
-    },
-    {
-      "id": "lb-2",
-      "category": "POS/cash discrepancy",
-      "title": "Drawer short $12 at close",
-      "body": "Evening drawer count came in $12 short. Receipts reconciled otherwise. Flagging for review, not accusing anyone yet.",
-      "authorId": "nc",
-      "assignedTo": "ps",
-      "status": "Open",
-      "priority": "Normal",
-      "createdAt": "Jul 18, 10:05 PM",
-      "comments": []
-    },
-    {
-      "id": "lb-3",
-      "category": "Facility problem",
-      "title": "Flickering light — Court 3",
-      "body": "Overhead light on Court 3 has been flickering since the evening session. Marked unsafe until fixed.",
-      "authorId": "db",
-      "assignedTo": "mc",
-      "status": "Open",
-      "priority": "Urgent",
-      "createdAt": "Jul 17, 9:52 PM",
-      "comments": [],
-      "linkedTaskId": "t6"
-    },
-    {
-      "id": "lb-4",
-      "category": "Lost and found",
-      "title": "Grey Wilson racquet bag left in lobby",
-      "body": "Found after the 7 PM clinic. Stored behind front desk with a claim tag.",
-      "authorId": "ep",
-      "assignedTo": null,
-      "status": "Resolved",
-      "priority": "Low",
-      "createdAt": "Jul 16, 8:15 PM",
-      "comments": [
-        {
-          "id": "c2",
-          "authorId": "sj",
-          "body": "Owner picked it up Jul 17 — closing out.",
-          "at": "Jul 17, 11:02 AM"
-        }
-      ]
-    },
-    {
-      "id": "lb-5",
-      "category": "VIP/member follow-up",
-      "title": "Founding member — birthday next week",
-      "body": "Diane R. (member since 2019) has a birthday on the 26th. Front desk wants to send a card + comp guest pass.",
-      "authorId": "sj",
-      "assignedTo": "sj",
-      "status": "Open",
-      "priority": "Normal",
-      "createdAt": "Jul 19, 11:20 AM",
-      "comments": []
-    },
-    {
-      "id": "lb-6",
-      "category": "Note for next manager",
-      "title": "Saturday clinic ran long",
-      "body": "9 AM padel clinic ran 25 minutes over — next group was patient but let's build in a buffer going forward.",
-      "authorId": "aw",
-      "assignedTo": null,
-      "status": "Resolved",
-      "priority": "Low",
-      "createdAt": "Jul 12, 1:10 PM",
-      "comments": []
-    }
-  ],
   "INITIAL_SCHEDULE_TEMPLATES": [
     {
       "id": "wt-1",
@@ -1286,16 +1197,14 @@
       "detail": "Shay indicated a desire for all five of the company's divisions' services, especially showing interest in paving. Caleb requested Shay send an email with the property addresses and scope of desired services. Next step is to schedule a proper walk-through.",
       "state": "To Do",
       "priority": "Normal",
-      "bucket": "Outbox",
       "labels": [
         "follow up"
       ],
       "duration": "30m",
       "due": "Feb 21",
       "overdueDays": 22,
-      "assigneeId": null,
-      "category": "Sales",
-      "createdAt": "Jan 30"
+      "createdAt": "Jan 30",
+      "assigneeIds": []
     },
     {
       "id": "t2",
@@ -1303,16 +1212,16 @@
       "detail": "Get final numbers from the vendor and share with ownership before Friday.",
       "state": "In Progress",
       "priority": "High",
-      "bucket": "Today",
       "labels": [
         "ops",
         "vendor"
       ],
       "duration": "1h",
       "due": "Today",
-      "assigneeId": "mc",
-      "category": "Operations",
-      "createdAt": "Jul 18"
+      "createdAt": "Jul 18",
+      "assigneeIds": [
+        "mc"
+      ]
     },
     {
       "id": "t3",
@@ -1320,31 +1229,31 @@
       "detail": "Provision Nexa account, POS PIN, and complete first-week checklist.",
       "state": "To Do",
       "priority": "Normal",
-      "bucket": "Upcoming",
       "labels": [
         "onboarding"
       ],
       "duration": "45m",
       "due": "Mon",
-      "assigneeId": "sj",
-      "category": "Operations",
-      "createdAt": "Jul 17"
+      "createdAt": "Jul 17",
+      "assigneeIds": [
+        "sj"
+      ]
     },
     {
       "id": "t4",
       "title": "Review March membership renewals",
-      "detail": "Flag members likely to churn and route to the Sales queue.",
+      "detail": "Flag members likely to churn and follow up before renewal.",
       "state": "To Do",
       "priority": "High",
-      "bucket": "Today",
       "labels": [
         "retention"
       ],
       "duration": "30m",
       "due": "Today",
-      "assigneeId": "ps",
-      "category": "Sales",
-      "createdAt": "Jul 19"
+      "createdAt": "Jul 19",
+      "assigneeIds": [
+        "ps"
+      ]
     },
     {
       "id": "t5",
@@ -1352,15 +1261,15 @@
       "detail": "Down to 6 units, reorder from Head + Babolat.",
       "state": "To Do",
       "priority": "Low",
-      "bucket": "Inbox",
       "labels": [
         "pro shop"
       ],
       "duration": "15m",
       "due": "This week",
-      "assigneeId": "ep",
-      "category": "Operations",
-      "createdAt": "Jul 16"
+      "createdAt": "Jul 16",
+      "assigneeIds": [
+        "ep"
+      ]
     },
     {
       "id": "t6",
@@ -1368,17 +1277,16 @@
       "detail": "Reported during closing checklist. Facilities vendor ticket needed.",
       "state": "To Do",
       "priority": "Urgent",
-      "bucket": "Today",
       "labels": [
         "maintenance"
       ],
       "duration": "20m",
       "due": "Today",
       "overdueDays": 2,
-      "assigneeId": "mc",
-      "category": "Operations",
       "createdAt": "Jul 17",
-      "linkedLogbookId": "lb-3"
+      "assigneeIds": [
+        "mc"
+      ]
     }
   ],
   "INITIAL_TIME_OFF": [

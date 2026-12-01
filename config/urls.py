@@ -7,6 +7,7 @@ from core import views
 urlpatterns = [
     path("api/v1/session/", views.session),
     path("api/v1/hub/", views.hub),
+    path("api/v1/revision/", views.revision),
     path("api/v1/recommendations/", views.recommendations),
     path("api/v1/commands/", views.commands),
     path("accounts/login/", views.StaffLogin.as_view(), name="login"),

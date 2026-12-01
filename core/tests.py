@@ -44,6 +44,21 @@ class HubApiTests(TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 404)
 
+    def test_reading_an_assignment_notice_preserves_concurrent_task_edits(self):
+        self.assertEqual(self.client.get("/api/v1/revision/").status_code, 401)
+        self.sign_in(self.admin)
+        assigned = self.send("addTask", {"task": {"title": "Open the club", "assigneeIds": [self.employee.pk]}}).json()
+        self.assertEqual(self.client.get("/api/v1/revision/").json(), {"revision": 1})
+        self.sign_in(self.employee)
+        notice = self.client.get("/api/v1/hub/").json()["taskNotifications"][0]
+        read = self.send("markTaskNotificationRead", {"id": notice["id"]}, revision=0)
+        self.assertEqual(read.status_code, 200)
+        self.assertTrue(read.json()["state"]["taskNotifications"][0]["read"])
+        self.assertEqual(self.client.get("/api/v1/revision/").json(), {"revision": 1})
+        self.sign_in(self.admin)
+        edited = self.send("updateTask", {"id": assigned["result"], "patch": {"priority": "High"}}, revision=1)
+        self.assertEqual(edited.status_code, 200)
+
     def test_audit_and_concurrent_session_revisions(self):
         self.sign_in(self.admin)
         self.assertEqual(self.client.get("/api/v1/hub/").json()["revision"], 0)
