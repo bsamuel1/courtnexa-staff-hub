@@ -56,6 +56,32 @@ class OperationsWorkflowTests(TestCase):
                          {"Inbox": "Inbox", "Today": "Today", "Upcoming": "Upcoming"})
         self.assertTrue(all("category" not in row for row in tasks))
 
+    def test_snapshots_order_visible_tasks_by_due_date_then_newest_then_id(self):
+        today = timezone.localdate()
+        now = timezone.now()
+        older = now - timedelta(hours=1)
+        tomorrow = today + timedelta(days=1)
+        for task_id, due, created, status, assignee in (
+            ("undated", None, now, "To Do", self.employee),
+            ("b-today", today, now, "Blocked", self.employee),
+            ("future", tomorrow, now, "In Progress", self.employee),
+            ("peer-only", today, older, "To Do", self.peer),
+            ("old-today", today, older, "To Do", self.employee),
+            ("a-today", today, now, "Done", self.employee),
+            ("past-done", today - timedelta(days=1), older, "Done", self.employee),
+        ):
+            task = Task.objects.create(pk=task_id, title=task_id, due_date=due, created_at=created, state=status)
+            task.assignees.add(assignee)
+
+        for actor, expected_ids in (
+            (self.manager, ["past-done", "a-today", "b-today", "old-today", "peer-only", "future", "undated"]),
+            (self.employee, ["past-done", "a-today", "b-today", "old-today", "future", "undated"]),
+            (self.peer, ["peer-only"]),
+        ):
+            with self.subTest(role=actor.role, actor=actor.pk):
+                result = state(actor, self.week, actor.manages_hub)["tasks"]
+                self.assertEqual([row["id"] for row in result], expected_ids)
+
     def test_assignment_notifications_are_private_and_retries_do_not_repeat_them(self):
         task = self.command("addTask", task={"title": "Check court", "assigneeIds": [self.employee.pk, self.employee.pk]})
         self.assertEqual(TaskNotification.objects.filter(task_id=task).count(), 1)

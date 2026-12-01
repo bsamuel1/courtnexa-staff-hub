@@ -1,6 +1,7 @@
 """Translate relational operations records into the shared Staff Hub API schema."""
 from datetime import timedelta
 
+from django.db.models import F
 from django.utils import timezone
 
 from scheduling.models import PublishedShift
@@ -71,7 +72,9 @@ def instance_data(instance, staff_id):
 
 
 def state(actor, week, manager):
-    tasks = Task.objects.prefetch_related("assignees")
+    tasks = Task.objects.prefetch_related("assignees").order_by(
+        F("due_date").asc(nulls_last=True), "-created_at", "pk",
+    )
     instances = ChecklistInstance.objects.select_related("shift").prefetch_related("items").order_by("created_at", "pk")
     templates = ChecklistTemplate.objects.filter(archived=False)
     if manager:

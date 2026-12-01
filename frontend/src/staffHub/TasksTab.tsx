@@ -1,17 +1,18 @@
 import React from 'react';
-import { AlertCircle, CalendarDays, CheckCircle2, Clock, Inbox, Plus, Search, Users } from 'lucide-react';
+import { AlertCircle, CalendarDays, CheckCircle2, ClipboardList, Clock, Plus, Search, Users } from 'lucide-react';
 import { useStaffHub } from './data/StaffHubContext';
 import { nextId } from './data/helpers';
-import type { StaffMember, Task, TaskBucket, TaskPriority, TaskState } from './data/types';
+import type { StaffMember, Task, TaskPriority, TaskState } from './data/types';
 import { CenterModalShell, CloseBtn, Field, Select, TextArea, TextInput } from './shared/ui';
 
-const BUCKETS = [
-  {name: 'Inbox', icon: Inbox},
+const TASK_VIEWS = [
+  {name: 'All Tasks', icon: ClipboardList},
   {name: 'Overdue', icon: AlertCircle},
   {name: 'Today', icon: CalendarDays},
   {name: 'Upcoming', icon: Clock},
   {name: 'Completed', icon: CheckCircle2},
 ] as const;
+type TaskView = typeof TASK_VIEWS[number]['name'];
 const PRIORITIES: TaskPriority[] = ['Low', 'Normal', 'High', 'Urgent'];
 const STATES: TaskState[] = ['To Do', 'In Progress', 'Blocked', 'Done'];
 const PRIORITY_STYLES: Record<TaskPriority, string> = {
@@ -43,7 +44,7 @@ function dueLabel(task: Task) {
 export default function TasksTab({onOpenStaff, focusTaskId, onFocusHandled}: Props) {
   const {tasks, staff, session, notify} = useStaffHub();
   const [filter, setFilter] = React.useState(session.manager ? 'all' : 'mine');
-  const [bucket, setBucket] = React.useState<TaskBucket>('Today');
+  const [view, setView] = React.useState<TaskView>('All Tasks');
   const [query, setQuery] = React.useState('');
   const [detailId, setDetailId] = React.useState<string | null>(null);
   const [editorId, setEditorId] = React.useState<string | null>(null);
@@ -60,14 +61,14 @@ export default function TasksTab({onOpenStaff, focusTaskId, onFocusHandled}: Pro
     return () => window.removeEventListener('keydown', quickAdd);
   }, [session.manager]);
 
-  // Both entry points reveal the server-selected bucket, including after a due-date change.
+  // Keep the full list open. From a narrower view, reveal the task even if its due date changed.
   React.useEffect(() => {
     const id = focusTaskId || savedId;
     if (!id) return;
     const task = tasks.find(t => t.id === id);
     if (task) {
       setQuery('');
-      setBucket(task.bucket);
+      setView(current => current === 'All Tasks' || task.bucket === 'Inbox' ? 'All Tasks' : task.bucket);
       if (!matchesAssignee(task, filter, session.staffId)) setFilter(session.manager ? 'all' : 'mine');
       setDetailId(focusTaskId ? id : null);
       setEditorId(null);
@@ -80,7 +81,7 @@ export default function TasksTab({onOpenStaff, focusTaskId, onFocusHandled}: Pro
 
   const assigned = tasks.filter(task => matchesAssignee(task, filter, session.staffId));
   const search = query.trim().toLocaleLowerCase();
-  const visible = assigned.filter(task => task.bucket === bucket && (!search ||
+  const visible = assigned.filter(task => (view === 'All Tasks' || task.bucket === view) && (!search ||
     [task.title, task.detail, ...task.labels].some(text => text.toLocaleLowerCase().includes(search))));
   const detail = tasks.find(task => task.id === detailId);
   const editing = tasks.find(task => task.id === editorId);
@@ -96,10 +97,10 @@ export default function TasksTab({onOpenStaff, focusTaskId, onFocusHandled}: Pro
         </button>}
       </div>
       <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Task buckets">
-        {BUCKETS.map(({name, icon: Icon}) => <button key={name} onClick={() => setBucket(name)} aria-pressed={name === bucket}
+        {TASK_VIEWS.map(({name, icon: Icon}) => <button key={name} onClick={() => setView(name)} aria-pressed={name === view}
           className={'inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold ' +
-            (name === bucket ? 'bg-charcoal text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')}>
-          <Icon size={16}/>{name} ({assigned.filter(t => t.bucket === name).length})
+            (name === view ? 'bg-charcoal text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')}>
+          <Icon size={16}/>{name} ({name === 'All Tasks' ? assigned.length : assigned.filter(t => t.bucket === name).length})
         </button>)}
       </div>
       <div className="mb-5 flex flex-wrap gap-3">
@@ -122,7 +123,7 @@ export default function TasksTab({onOpenStaff, focusTaskId, onFocusHandled}: Pro
           <TaskRow task={task} onOpen={() => setDetailId(task.id)} onOpenStaff={canOpenProfile}/>
         </li>)}
       </ul> : <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">
-        {query ? 'No tasks match your search.' : 'No tasks in ' + bucket + ' for this assignment filter.'}
+        {query ? 'No tasks match your search.' : view === 'All Tasks' ? 'No tasks for this assignment filter.' : 'No tasks in ' + view + ' for this assignment filter.'}
       </p>}
     </section>
     {detail && !editorId && <TaskDetails task={detail} onClose={() => setDetailId(null)} onEdit={() => setEditorId(detail.id)}/>}

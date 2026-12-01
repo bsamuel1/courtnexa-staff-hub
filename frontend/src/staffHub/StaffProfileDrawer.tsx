@@ -139,7 +139,7 @@ const StaffProfileDrawer: React.FC<{ staffId: string; onClose: () => void; onOpe
             <div className="space-y-2 mb-4">
               {assignedTasks.length === 0 && <div className="text-xs text-slate-400">No assigned tasks.</div>}
               {assignedTasks.length > 0 && <p className="text-xs text-slate-500">{completedTasks.length} of {assignedTasks.length} completed</p>}
-              {[...assignedTasks.filter(task => task.state !== 'Done'), ...completedTasks].map(task => {
+              {assignedTasks.map(task => {
                 const done = task.state === 'Done';
                 return <div key={task.id} className="flex items-start gap-3 rounded-xl border border-slate-100 p-3">
                   <input type="checkbox" className="mt-1 h-4 w-4 flex-shrink-0 accent-teal-700" checked={done}

@@ -67,7 +67,9 @@ A manager can create a task with `{"task":{"title":"Inspect court lights","assig
 
 Each added recipient gets an in-app notification in the same transaction. In the example, Sarah receives the new notification, Emily keeps her assignment and Nina loses access through her personal list. A recipient can mark a notification as read using its ID. This private read receipt can be retried and preserves the club revision so another user can finish an open edit. Notifications are private to the recipient, including when that person is a manager.
 
-Managers can complete any team task. Each assignee can complete or reopen a task on behalf of everyone. The personal list filters by assignment and uses the same shared state. Done tasks appear in Completed. The club time zone determines the due-date bucket. Undated tasks appear in Inbox, past dates in Overdue, today’s date in Today and future dates in Upcoming.
+Managers can complete any team task. Each assignee can complete or reopen a task on behalf of everyone. The Tasks screen opens in **All Tasks**. It includes completed work and respects the current assignee filter. The API returns tasks in ascending due-date order, with undated tasks last. For a shared due date, newer tasks appear first, with the task ID breaking any remaining tie.
+
+The club time zone determines the **Overdue**, **Today** and **Upcoming** views for unfinished work. **Completed** shows finished work. The existing per-task API value `bucket: "Inbox"` identifies unfinished tasks without a due date. These appear in **All Tasks**.
 
 ## Mapping the schema
 
