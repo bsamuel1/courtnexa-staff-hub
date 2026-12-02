@@ -2,6 +2,8 @@
 
 A standalone Django and React/TypeScript app for club operations. Managers and admins use the Staff Hub at `/` to schedule shifts, assign tasks and manage checklists. Staff and trainers use the staff app at `/employee/` to see published shifts, respond to changes, claim open shifts and complete assigned work. Signing in at `/` routes each person to their workspace. The initial workflows and sample roster come from the dashboard’s `/demo/staff-hub` feature in `bsamuel1/courtnexa-simple-page`, revision `a3ffa10af2535ac70739a046629e8cb45446db9e`.
 
+The [Staff Hub tickets](docs/staff-hub-tickets.md) describe each workflow in plain language and give examples the integration team can test.
+
 ## Run locally
 
 Use Python 3.12 and Node.js 22 with npm. From the repository root in PowerShell:
