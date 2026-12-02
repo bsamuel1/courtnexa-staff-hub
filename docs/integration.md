@@ -14,7 +14,7 @@ This reference application operates one club per database. Managers and admins u
 
 A staff record has a stable string identifier and an optional link to a Django auth user. On sign-in, Django resolves the active membership and routes Staff and Trainer accounts from `/` to `/employee/`. The staff app route requires one of those two roles. Manager and Admin accounts use `/`. At the API layer, a manager may request `view=employee` to see the narrower projection for their own identity. The browser role check still applies to `/employee/`.
 
-In the manager header, **Manage & Invite Staff** opens the invitation form. Submitting the form creates an account and opens its profile. The manager copies the expiring enrollment link and shares it with the invitee, who sets their password. Only an Admin can grant Admin or change an Admin profile. Private manager notes, other people's contact information, invitation links and scheduling recommendations require manager permissions within the relevant scope.
+In the manager header, **Manage & Invite Staff** opens the staff list. A manager can select a name to open its profile or select **Invite staff** to start an invitation. Submitting the form creates an account and opens its profile. The manager copies the expiring enrollment link and shares it with the invitee, who sets their password. Only an Admin can grant Admin or change an Admin profile. Private manager notes, other people's contact information, invitation links and scheduling recommendations require manager permissions within the relevant scope.
 
 ## HTTP contract
 
