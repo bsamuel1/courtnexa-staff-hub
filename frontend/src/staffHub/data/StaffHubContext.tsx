@@ -99,7 +99,7 @@ export function StaffHubProvider({session,children}: {session: Session; children
   function hasOpenEditor() {
     // All write dialogs retain the revision against which the user began editing.
     const dialogs = document.querySelectorAll('[role="dialog"]');
-    return [...dialogs].some(dialog => !['Notifications', 'Task details', 'Daily shifts', 'Staff members'].includes(dialog.getAttribute('aria-label') ?? ''));
+    return [...dialogs].some(dialog => !['Notifications', 'Task details', 'Daily shifts'].includes(dialog.getAttribute('aria-label') ?? ''));
   }
   async function refresh(manual = false, checkRevision = false) {
     const paused = () => outstanding.current > 0 || document.hidden || (!manual && hasOpenEditor());

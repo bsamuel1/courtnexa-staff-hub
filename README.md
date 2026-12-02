@@ -1,6 +1,6 @@
 # CourtNexa Staff Hub
 
-A standalone Django and React/TypeScript app for club operations. Managers and admins use the Staff Hub at `/` to schedule shifts, invite staff, assign tasks and manage checklists. Staff and trainers use the staff app at `/employee/` to see published shifts, respond to changes, claim open shifts and complete assigned work. Signing in at `/` routes each person to their workspace. The initial workflows and sample roster come from the dashboard’s `/demo/staff-hub` feature in `bsamuel1/courtnexa-simple-page`, revision `a3ffa10af2535ac70739a046629e8cb45446db9e`.
+A standalone Django and React/TypeScript app for club operations. Managers and admins use the Staff Hub at `/` to schedule shifts, assign tasks and manage checklists. Staff and trainers use the staff app at `/employee/` to see published shifts, respond to changes, claim open shifts and complete assigned work. Signing in at `/` routes each person to their workspace. The initial workflows and sample roster come from the dashboard’s `/demo/staff-hub` feature in `bsamuel1/courtnexa-simple-page`, revision `a3ffa10af2535ac70739a046629e8cb45446db9e`.
 
 ## Run locally
 
@@ -32,7 +32,6 @@ SQLite stores data in `staffhub.sqlite3`. The seed populates an empty roster, pr
 1. Sign in as Sarah. In **Scheduling**, choose an empty future week. Add a Member Services shift for Emily and a second open shift on a different day. Attach a checklist to Emily's shift and publish the week.
 2. In a separate browser session, sign in as Emily. The staff app opens at `/employee/`. In **Schedule**, select the same week, review the assigned shift and choose **Confirm change**. Check off a checklist item. Open **Open shifts** and select **Claim shift** for the second shift. Sarah can see Emily's response in **Notifications** and her claimed shift in **Scheduling**.
 3. In Sarah's workspace, open **Tasks** and create a facility follow-up. Assign it to Emily and Nina and set the due date to today. Both employees see it in their staff app and receive an assignment notification. When Emily completes the task, Nina also sees it under **Completed**.
-4. To try enrollment, select **Manage & Invite Staff** in the manager header. Choose **Invite staff** above the staff list, enter the new person's details and role, and create the invitation. Their profile opens immediately. Use **Copy link** and share the enrollment link privately. The invitee sets a password and signs in to the workspace for their role.
 
 In the staff app, the bell at the top right opens task assignment notices and shift changes. **Schedule** shows published shifts and **Tasks** shows assigned work. From **Profile**, staff can edit their recurring weekly availability, see their preferred hours and certifications, and sign out. Saved availability appears in the manager’s profile view and shift recommendations.
 

@@ -1,11 +1,10 @@
 import React from 'react';
-import { Calendar, ChevronRight, ClipboardList, UserPlus, Bell, ListChecks } from 'lucide-react';
+import { Calendar, ClipboardList, UserPlus, Bell, ListChecks } from 'lucide-react';
 
 import NotificationsPanel from './staffHub/NotificationsPanel';
 import { useStaffHub } from './staffHub/data/StaffHubContext';
-import { Avatar, CenterModalShell, CloseBtn, HeaderChipBtn } from './staffHub/shared/ui';
+import { HeaderChipBtn } from './staffHub/shared/ui';
 import SchedulingTab from './staffHub/SchedulingTab';
-import InviteStaffModal from './staffHub/InviteStaffModal';
 import TasksTab from './staffHub/TasksTab';
 import ChecklistsTab from './staffHub/ChecklistsTab';
 import StaffProfileDrawer from './staffHub/StaffProfileDrawer';
@@ -13,10 +12,8 @@ import StaffProfileDrawer from './staffHub/StaffProfileDrawer';
 type Tab = 'scheduling' | 'tasks' | 'checklists';
 
 const StaffHubPage: React.FC = () => {
-  const { acknowledgements, taskNotifications, staff } = useStaffHub();
+  const { acknowledgements, taskNotifications } = useStaffHub();
   const [tab, setTab] = React.useState<Tab>('scheduling');
-  const [staffListOpen, setStaffListOpen] = React.useState(false);
-  const [inviteOpen, setInviteOpen] = React.useState(false);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const [detailShiftId, setDetailShiftId] = React.useState<string | null>(null);
   const [profileStaffId, setProfileStaffId] = React.useState<string | null>(null);
@@ -26,7 +23,6 @@ const StaffHubPage: React.FC = () => {
 
   function openTask(id: string) {
     setNotificationsOpen(false);
-    setStaffListOpen(false);
     setProfileStaffId(null);
     setTab('tasks');
     setFocusTaskId(id);
@@ -44,7 +40,7 @@ const StaffHubPage: React.FC = () => {
           <HeaderChipBtn onClick={() => setNotificationsOpen(true)} icon={<Bell aria-hidden="true" size={16} />} count={pendingCount} tone="amber">
             Notifications
           </HeaderChipBtn>
-          <HeaderChipBtn onClick={() => setStaffListOpen(true)} icon={<UserPlus aria-hidden="true" size={16} />} tone="teal">
+          <HeaderChipBtn disabled icon={<UserPlus aria-hidden="true" size={16} />} tone="teal">
             Manage &amp; Invite Staff
           </HeaderChipBtn>
         </div>
@@ -75,32 +71,6 @@ const StaffHubPage: React.FC = () => {
           onOpenShift={id => { setNotificationsOpen(false); setDetailShiftId(id); setTab('scheduling'); }}
         />
       )}
-      {staffListOpen && !inviteOpen && !profileStaffId && (
-        <CenterModalShell ariaLabel="Staff members" widthClass="max-w-md" onClose={() => setStaffListOpen(false)}>
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="font-display text-2xl font-black text-charcoal">Staff members</h2>
-            <CloseBtn onClick={() => setStaffListOpen(false)} />
-          </div>
-          <button type="button" aria-haspopup="dialog" onClick={() => setInviteOpen(true)}
-            className="mb-3 inline-flex h-10 items-center gap-2 rounded-full bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800">
-            <UserPlus size={16} aria-hidden="true" /> Invite staff
-          </button>
-          <ul className="max-h-[55dvh] divide-y divide-slate-100 overflow-y-auto">
-            {staff.map(member => <li key={member.id}>
-              <button type="button" aria-haspopup="dialog" onClick={() => setProfileStaffId(member.id)}
-                className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-teal-50 focus-visible:-outline-offset-2">
-                <span aria-hidden="true"><Avatar name={member.name} tone={member.avatarTone} size="sm" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words text-sm font-semibold text-charcoal">{member.name}</span>
-                  <span className="block text-xs text-slate-600">{member.jobTitle}{!member.active && ' · Inactive'}</span>
-                </span>
-                <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-slate-400" />
-              </button>
-            </li>)}
-          </ul>
-        </CenterModalShell>
-      )}
-      {inviteOpen && <InviteStaffModal onClose={() => setInviteOpen(false)} onInvite={id => { setInviteOpen(false); setProfileStaffId(id); }} />}
       {profileStaffId && <StaffProfileDrawer staffId={profileStaffId} onOpenTask={openTask} onClose={() => setProfileStaffId(null)} />}
     </div>
   );

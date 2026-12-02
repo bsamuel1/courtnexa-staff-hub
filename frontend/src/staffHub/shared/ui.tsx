@@ -167,15 +167,16 @@ export const EmptyState: React.FC<{ children: React.ReactNode }> = ({ children }
 );
 
 export const HeaderChipBtn: React.FC<{
-  onClick: () => void;
+  onClick?: () => void;
+  disabled?: boolean;
   icon: React.ReactNode;
   count?: number;
   tone: 'amber' | 'teal';
   children: React.ReactNode;
-}> = ({ onClick, icon, count = 0, tone, children }) => {
+}> = ({ onClick, disabled, icon, count = 0, tone, children }) => {
   const badge = tone === 'amber' ? 'bg-amber-500' : 'bg-[#0D9488]';
   return (
-    <button type="button" aria-haspopup="dialog" onClick={onClick} className="relative inline-flex items-center gap-2 h-11 px-5 rounded-full bg-white border border-slate-200 text-charcoal font-bold text-sm hover:bg-slate-50">
+    <button type="button" disabled={disabled} aria-haspopup={disabled ? undefined : 'dialog'} onClick={onClick} className="relative inline-flex items-center gap-2 h-11 px-5 rounded-full bg-white border border-slate-200 text-charcoal font-bold text-sm enabled:hover:bg-slate-50">
       {icon}
       {children}
       {count > 0 && (
