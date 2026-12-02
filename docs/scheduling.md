@@ -41,6 +41,8 @@ Publication makes the new assignment and date visible in the staff app. Until th
 
 ## Reviewing schedule changes
 
+When integrating the publication preview, group recipients by staff ID. The reference UI groups them by display name, so two employees with the same name can appear as one recipient in the preview. Django sends the confirmation requests to the correct individual accounts.
+
 The manager's state contains `publishDiff` with an entry per added, reassigned, retimed, edited or removed shift. Each summary comes from the same comparison that generates acknowledgement requests. A checklist-only change appears in this review. The manager reviews the selected week's responses through **Notifications** in the Staff Hub header. The staff app uses `respondAcknowledgement` to record the assignee's decision.
 
 Open shifts include ranked candidates under `recommendations[shiftId]`. The editor can preview an unsaved shift with `GET /api/v1/recommendations/?week=2026-12-28&dayIndex=1&department=Member%20Services&role=Concierge&start=09%3A00&end=17%3A00`. The response contains a `candidates` array with staff identity, score, reasons and warnings. An optional `shiftId` excludes the shift being edited from overlap checks.
